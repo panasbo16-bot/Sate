@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<body style="margin:0; display:flex; flex-direction:column; justify-content:center; align-items:center; height:100vh; background:#0b0c14; color:#fff; font-family:sans-serif;">
+<h3 id="info">Захоплено території: 0% / 75%</h3>
+<canvas id="c" width="500" height="500" style="border:2px solid #00f5d4;"></canvas>
+<script>
+  const c = document.getElementById('c'), ctx = c.getContext('2d');
+  const N = 50, S = 10;
+  // 0 - порожньо, 1 - захоплена земля, 2 - активний слід
+  let grid = Array.from({ length: N }, (_, r) =>
+    Array.from({ length: N }, (_, col) => (r === 0 || r === N - 1 || col === 0 || col === N - 1) ? 1 : 0)
+  );
+
+  let player = { x: 0, y: 0, dx: 0, dy: 0, drawing: false };
+  let sparks = [{ x: 25, y: 25, vx: 0.45, vy: 0.35 }, { x: 35, y: 15, vx: -0.35, vy: 0.5 }];
+  let tick = 0;
+
+  onkeydown = e => {
+    if (e.key === 'ArrowUp') { player.dx = 0; player.dy = -1; }
+    if (e.key === 'ArrowDown') { player.dx = 0; player.dy = 1; }
+    if (e.key === 'ArrowLeft') { player.dx = -1; player.dy = 0; }
+    if (e.key === 'ArrowRight') { player.dx = 1; player.dy = 0; }
+  };
+
+  function captureArea() {
+    // Заливка від позиції ворогів (Flood Fill), усе інше стає захопленим
+    let visited = Array.from({ length: N }, () => Array(N).fill(false));
+    let queue = sparks.map(s => ({ x: Math.floor(s.x), y: Math.floor(s.y) }));
+
+    while (queue.length) {
+      let { x, y } = queue.pop();
+      if (x < 0 || x >= N || y < 0 || y >= N || visited[y][x] || grid[y][x] !== 0) continue;
+      visited[y][x] = true;
+      queue.push({ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 });
+    }
+
+    let captured = 0;
+    for (let r = 0; r < N; r++) {
+      for (let col = 0; col < N; col++) {
+        if (!visited[r][col]) grid[r][col] = 1;
+        if (grid[r][col] === 1) captured++;
+      }
+    }
+
+    let percent = Math.floor((captured / (N * N)) * 100);
+    document.getElementById('info').innerText = `Захоплено території: ${percent}% / 75%`;
+    if (percent >= 75) { alert('Рівень пройдено! Територію захоплено!'); location.reload(); }
+  }
+
+  function loop() {
+    if (++tick % 3 === 0) {
+      let nx = Math.max(0, Math.min(N - 1, player.x + player.dx));
+      let ny = Math.max(0, Math.min(N - 1, player.y + player.dy));
+
+      if (grid[ny][nx] === 2 && (nx !== player.x || ny !== player.y)) {
+        alert('Ви перетнули власну лінію!'); location.reload(); return;
+      }
+
+      player.x = nx; player.y = ny;
+
+      if (grid[player.y][player.x] === 0) {
+        grid[player.y][player.x] = 2;
+        player.drawing = true;
+      } else if (grid[player.y][player.x] === 1 && player.drawing) {
+        player.drawing = false;
+        player.dx = player.dy = 0;
+        captureArea();
+      }
+    }
+
+    // Рух ворожих іскор усередині порожньої зони
+    sparks.forEach(s => {
+      if (grid[Math.floor(s.y)][Math.floor(s.x + s.vx)] === 1) s.vx *= -1;
+      if (grid[Math.floor(s.y + s.vy)][Math.floor(s.x)] === 1) s.vy *= -1;
+      s.x += s.vx; s.y += s.vy;
+
+      if (grid[Math.floor(s.y)][Math.floor(s.x)] === 2) {
+        alert('Іскра зачепила ваш незавершений слід!'); location.reload();
+      }
+    });
+
+    // Малювання
+    for (let r = 0; r < N; r++) {
+      for (let col = 0; col < N; col++) {
+        ctx.fillStyle = grid[r][col] === 1 ? '#1d3557' : grid[r][col] === 2 ? '#ffbe0b' : '#0b0c14';
+        ctx.fillRect(col * S, r * S, S, S);
+      }
+    }
+
+    sparks.forEach(s => {
+      ctx.fillStyle = '#ff2a6d';
+      ctx.beginPath(); ctx.arc(s.x * S, s.y * S, 7, 0, Math.PI * 2); ctx.fill();
+    });
+
+    ctx.fillStyle = '#00f5d4';
+    ctx.fillRect(player.x * S, player.y * S, S, S);
+
+    requestAnimationFrame(loop);
+  }
+  loop();
+</script>
+</body>
+</html>

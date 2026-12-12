@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Магічна битва — Arena</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05050a;color:#fff;font-family:Arial,sans-serif}
+body{user-select:none}
+#game{position:relative;width:100vw;height:100vh;overflow:hidden;background:
+radial-gradient(circle at 50% 45%,#25134d 0,#0a0a16 38%,#020207 100%)}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#hud{position:absolute;left:20px;right:20px;top:16px;display:flex;justify-content:space-between;gap:20px;pointer-events:none}
+.box{min-width:300px;background:#080811cc;border:1px solid #6e54b9;border-radius:14px;padding:10px 14px;backdrop-filter:blur(8px);box-shadow:0 0 25px #4c2a8855}
+.name{font-weight:900;font-size:18px;margin-bottom:6px}
+.bar{height:13px;border-radius:20px;background:#21101a;overflow:hidden;margin:5px 0}
+.fill{height:100%;transition:width .08s}
+.hp{background:linear-gradient(90deg,#ff174d,#ff7d7d)}
+.energy{background:linear-gradient(90deg,#315cff,#bd50ff)}
+.small{font-size:12px;color:#bdb8cc}
+#controls{position:absolute;left:20px;bottom:18px;padding:10px 14px;background:#080811c9;border:1px solid #413c60;border-radius:12px;color:#c9c3d7;font-size:13px;line-height:1.6}
+#moves{position:absolute;right:20px;bottom:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:650px}
+.move{pointer-events:auto;background:linear-gradient(145deg,#18152a,#0b0a12);border:1px solid #6757a2;color:#fff;border-radius:10px;padding:9px 12px;min-width:105px}
+.move:hover{border-color:#b99cff;box-shadow:0 0 18px #784cff55}
+.move:disabled{opacity:.35}
+#levelHud{position:absolute;left:50%;top:72px;transform:translateX(-50%);padding:7px 14px;background:#080811cc;border:1px solid #ff6a7f;border-radius:12px;font-weight:900;color:#fff;pointer-events:none;z-index:3;box-shadow:0 0 20px #ff315533}
+#stats{position:absolute;left:50%;top:20px;transform:translateX(-50%);padding:8px 14px;background:#080811cc;border:1px solid #7656d4;border-radius:12px;font-weight:800;color:#ddd;pointer-events:none;z-index:3;box-shadow:0 0 20px #6035ff33}
+#pause{display:none;position:absolute;inset:0;z-index:15;align-items:center;justify-content:center;font-size:48px;font-weight:900;background:#020207aa;backdrop-filter:blur(4px);text-shadow:0 0 25px #9d6cff}
+#message{position:absolute;left:50%;top:12%;transform:translateX(-50%);font-size:25px;font-weight:900;text-align:center;text-shadow:0 0 18px #a979ff;pointer-events:none}
+#start,#result{position:absolute;inset:0;background:#020207e8;display:flex;align-items:center;justify-content:center;z-index:20}
+.card{width:min(760px,92vw);padding:30px;border:1px solid #7656d4;border-radius:22px;background:linear-gradient(145deg,#171226,#08080d);box-shadow:0 0 80px #643aff44;text-align:center}
+h1{font-size:48px;margin:0 0 8px;text-shadow:0 0 20px #7b55ff}
+p{color:#c0bbca}
+.select{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:22px 0}
+.char{padding:12px 18px;border-radius:12px;border:1px solid #554b79;background:#11101a;color:#fff;font-weight:bold}
+.char.active{border-color:#bd8cff;box-shadow:0 0 20px #814cff66}
+.mainbtn{border:0;border-radius:12px;padding:14px 28px;background:linear-gradient(90deg,#6035ff,#a73dff);color:#fff;font-weight:900;font-size:17px}
+#result{display:none}
+#result h2{font-size:45px;margin:0 0 15px}
+.tip{margin-top:12px;color:#928ca5;font-size:12px}
+</style>
+</head>
+<body>
+<div id="game">
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="box">
+    <div class="name" id="pname">Годжо</div>
+    <div class="small">❤️ HP <span id="php">1200/1200</span></div>
+    <div class="bar"><div id="ph" class="fill hp"></div></div>
+    <div class="small">⚡ Проклята енергія</div>
+    <div class="bar"><div id="pe" class="fill energy"></div></div>
+  </div>
+  <div class="box" style="text-align:right">
+    <div class="name" id="ename">Сукуна</div>
+    <div class="small">❤️ HP <span id="ehp">1400/1400</span></div>
+    <div class="bar"><div id="eh" class="fill hp"></div></div>
+    <div class="small">⚡ Енергія ворога</div>
+    <div class="bar"><div id="ee" class="fill energy"></div></div>
+  </div>
+</div>
+
+<div id="message"></div>
+<div id="levelHud">🏆 РІВЕНЬ <b id="levelNum">1</b>/10 &nbsp; 👹 БОС: <b id="bossName">—</b></div>
+<div id="stats">🔥 Комбо: <b id="combo">0</b> &nbsp; ⭐ Очки: <b id="score">0</b> &nbsp; 💠 Артефакти: <b id="artifacts">0</b> &nbsp; 🌌 Q: <b id="domainState">ЗАРЯДЖАЄТЬСЯ</b></div>
+<div id="pause">⏸ ПАУЗА</div>
+
+<div id="controls">
+<b>Керування</b><br>
+W A S D — рух &nbsp; • &nbsp; Shift — біг<br>
+Space — ривок/ухилення &nbsp; • &nbsp; ЛКМ — удар<br>
+1–4 — техніки &nbsp; • &nbsp; Q — розширення території<br></div>
+
+<div id="moves"></div>
+
+<div id="start">
+  <div class="card">
+    <h1>МЕГА МАГІЧНА БИТВА</h1>
+    <p>3D-стиль арени з рухом, ухиленнями, видимими атаками та розширеннями територій.</p>
+    <div class="select" id="select"></div>
+    <button class="mainbtn" id="play">ПОЧАТИ БІЙ</button>
+    <div class="tip">Порада: ухиляйся перед червоними зонами атаки. P — пауза.</div>
+  </div>
+</div>
+
+<div id="result">
+  <div class="card">
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <button class="mainbtn" id="again">ГРАТИ ЩЕ РАЗ</button>
+  </div>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("c"),ctx=canvas.getContext("2d");
+let W=innerWidth,H=innerHeight,dpr=1;
+function resize(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener("resize",resize);resize();
+
+const CHARS={
+gojo:{name:"Годжо",icon:"🔵",hp:1200,en:1000,color:"#6ea8ff",speed:260,moves:[["1","🔵 Блакитний",90,150,"blue"],["2","🔴 Червоний",130,210,"red"],["3","🟣 Пурпурний",260,430,"purple"],["4","♾️ Безмежність",170,0,"infinity"]],domain:["∞","Безмежна Порожнеча"]},
+yuta:{name:"Юта",icon:"⚔️",hp:1100,en:1100,color:"#d7e7ff",speed:245,moves:[["1","⚔️ Катана",50,120,"slash"],["2","👻 Ріка",130,220,"rika"],["3","📋 Копіювання",190,280,"copy"],["4","💥 Енергія",160,240,"beam"]],domain:["🌑","Справжня взаємна любов"]},
+sukuna:{name:"Сукуна",icon:"😈",hp:1400,en:1200,color:"#ff536f",speed:235,moves:[["1","🩸 Розсічення",70,145,"cleave"],["2","⚔️ Розкол",110,190,"dismantle"],["3","🔥 ФУГА — Вогняна стріла",180,290,"fire"],["4","🩸 Кривава атака",160,230,"blood"]],domain:["⛩️","Зловісне святилище"]},
+megumi:{name:"Мегумі",icon:"🌑",hp:1000,en:1000,color:"#8b8cff",speed:220,moves:[["1","🐺 Божественний пес",60,125,"wolf"],["2","⚡ Нуе",100,160,"nue"],["3","🐘 Макс Елефант",130,185,"elephant"]],domain:["🖤","Сад Химерних Тіней"]},
+hakari:{name:"Хакарі",icon:"🎰",hp:1250,en:1050,color:"#ffcf5c",speed:250,moves:[["1","👊 Удар",45,115,"punch"],["2","🎰 Шанс",120,175,"jack"],["3","💥 Проклята енергія",130,220,"beam"],["4","♾️ Джекпот",250,320,"jackpot"]],domain:["🎰","Смертельна гра"]},
+toji:{name:"Тодзі",icon:"🗡️",hp:1300,en:800,color:"#d0d0d0",speed:310,moves:[["1","🗡️ Прокол",45,140,"slash"],["2","💨 Ривок",70,170,"dash"],["3","⛓️ Ланцюг",110,210,"chain"],["4","☠️ Асасин",220,390,"assassin"]],domain:["☠️","Мисливець без проклятої енергії"]},
+yuji:{name:"Юджі",icon:"👊",hp:1250,en:900,color:"#ff7f7f",speed:250,moves:[["1","👊 Чорна блискавка",70,130,"punch"],["2","💥 Divergent Fist",90,170,"beam"],["3","🩸 Кривава техніка",130,220,"blood"],["4","⚡ Серія ударів",180,300,"assassin"]],domain:["⚡","Священний кулак"]},
+nobara:{name:"Нобара",icon:"🔨",hp:900,en:950,color:"#d58cff",speed:235,moves:[["1","🔨 Цвях",55,120,"orb"],["2","🪆 Солом'яна лялька",110,190,"chain"],["3","💥 Resonance",170,260,"beam"],["4","🌹 Hairpin",220,330,"red"]],domain:["🌹","Сад солом'яних ляльок"]},
+maki:{name:"Макі",icon:"⚔️",hp:1300,en:700,color:"#70ff9b",speed:300,moves:[["1","⚔️ Проклятий меч",55,125,"slash"],["2","🗡️ Швидкий розріз",80,165,"assassin"],["3","🏹 Метальний удар",100,190,"chain"],["4","🔥 Максимальна сила",230,360,"punch"]],domain:["🔥","Нульова присутність"]},
+panda:{name:"Панда",icon:"🐼",hp:1350,en:850,color:"#eeeeee",speed:215,moves:[["1","🐼 Удар",55,120,"punch"],["2","🥊 Gorilla Mode",100,180,"assassin"],["3","💥 Panda Rush",140,230,"dash"],["4","🦍 Ядро горили",210,330,"beam"]],domain:["🐼","Три ядра"]},
+toge:{name:"Тоге",icon:"🗣️",hp:950,en:1200,color:"#a5f2ff",speed:230,moves:[["1","🗣️ Не рухайся",80,130,"chain"],["2","🗣️ Вибухни",130,210,"red"],["3","🗣️ Падай",120,190,"blue"],["4","🗣️ Не наближайся",180,300,"beam"]],domain:["🗣️","Сфера проклятого слова"]},
+nanami:{name:"Нанамі",icon:"📏",hp:1150,en:900,color:"#d8c48a",speed:225,moves:[["1","📏 7:3",60,130,"slash"],["2","💥 Критичний удар",100,180,"punch"],["3","⚔️ Розсікання",130,220,"cleave"],["4","🔥 Овертайм",220,350,"assassin"]],domain:["📏","Овертайм"]},
+todo:{name:"Тодо",icon:"👏",hp:1300,en:950,color:"#ff9a5c",speed:240,moves:[["1","👊 Boogie удар",60,125,"punch"],["2","👏 Boogie Woogie",90,150,"boogie"],["3","💥 Великий удар",130,220,"beam"],["4","🔥 Black Flash",210,340,"assassin"]],domain:["👏","Сутичка братів"]},
+choso:{name:"Чосо",icon:"🩸",hp:1150,en:1150,color:"#e44a66",speed:225,moves:[["1","🩸 Piercing Blood",80,145,"beam"],["2","🩸 Supernova",130,210,"blood"],["3","🩸 Криваві кулі",100,180,"dismantle"],["4","🩸 Максимальна кров",230,350,"fire"]],domain:["🩸","Кривава камера"]},
+geto:{name:"Ґето",icon:"👹",hp:1200,en:1200,color:"#9d78ff",speed:220,moves:[["1","👹 Прокляття",70,130,"getosummon"],["2","🐍 Проклята істота",100,170,"getoCurses"],["3","💥 Uzumaki",200,320,"beam"],["4","🌑 Масове прокляття",240,390,"blood"]],domain:["🌑","Море проклятих духів"]},
+kenjaku:{name:"Кендзяку",icon:"🧠",hp:1250,en:1250,color:"#c58cff",speed:215,moves:[["1","🌀 Проклята хвиля",70,140,"beam"],["2","🧠 Гравітація",100,180,"blue"],["3","👹 Дух",130,210,"chain"],["4","🌌 Максимум Узумакі",260,430,"purple"]],domain:["🧠","Мозок проклятих"]},
+mahito:{name:"Махіто",icon:"👿",hp:1100,en:1200,color:"#7ef0c8",speed:245,moves:[["1","🖐️ Idle Transfiguration",80,130,"chain"],["2","👿 Трансфігурація",100,180,"slash"],["3","💥 Поліморфна душа",150,240,"beam"],["4","☠️ Ідеальна форма",250,390,"assassin"]],domain:["☠️","Самовтілення досконалості"]},
+jogo:{name:"Джого",icon:"🌋",hp:1150,en:1250,color:"#ff633d",speed:220,moves:[["1","🌋 Вулкан",70,130,"volcano"],["2","🔥 Максимум: Метеор",160,260,"red"],["3","🌋 Вогняний потік",110,190,"beam"],["4","☄️ Великий метеор",230,360,"purple"]],domain:["🌋","Гробниця Залізної Гори"]},
+hanami:{name:"Ханамі",icon:"🌳",hp:1350,en:1150,color:"#72d36f",speed:200,moves:[["1","🌿 Коріння",70,130,"chain"],["2","🌱 Рослинний удар",100,180,"slash"],["3","🌳 Дерево",130,220,"beam"],["4","🌺 Максимальне цвітіння",230,350,"blood"]],domain:["🌳","Сад смертоносної рослинності"]},
+dagon:{name:"Даґон",icon:"🌊",hp:1300,en:1250,color:"#55d9ff",speed:205,moves:[["1","🌊 Водяна куля",70,130,"blue"],["2","🐟 Шикіґамі",100,170,"wolf"],["3","🌊 Морська хвиля",140,230,"beam"],["4","🐙 Максимум істот",240,380,"blood"]],domain:["🌊","Горизонт полоненого Смертю"]},
+kashimo:{name:"Касімо",icon:"⚡",hp:1200,en:1050,color:"#b9e7ff",speed:290,moves:[["1","⚡ Електричний удар",65,130,"beam"],["2","⚡ Розряд",100,190,"red"],["3","⚡ Блискавка",130,230,"chain"],["4","⚡ Невблаганний",250,390,"assassin"]],domain:["⚡","Міфічний звір Амбер"]},
+uraume:{name:"Урауме",icon:"❄️",hp:1050,en:1250,color:"#9eeaff",speed:220,moves:[["1","❄️ Лід",70,130,"blue"],["2","❄️ Льодяні шипи",100,180,"chain"],["3","🌨️ Мороз",140,230,"beam"],["4","❄️ Максимальне замороження",240,380,"red"]],domain:["❄️","Крижаний палац"]},
+higuruma:{name:"Хіґурума",icon:"⚖️",hp:1050,en:1150,color:"#f0c96a",speed:220,moves:[["1","⚖️ Суд",70,130,"chain"],["2","🔨 Молот",80,150,"punch"],["3","⚖️ Вирок",140,230,"beam"],["4","⚖️ Смертний вирок",240,390,"judgement"]],domain:["⚖️","Смертний вирок"]},
+mei:{name:"Мей Мей",icon:"🐦",hp:950,en:1000,color:"#c9b0ff",speed:240,moves:[["1","🐦 Ворона",60,120,"nue"],["2","🪓 Сокира",70,140,"slash"],["3","🐦 Птахи",120,200,"chain"],["4","☠️ Black Bird",220,350,"assassin"]],domain:["🐦","Вороняче поле"]},
+miwa:{name:"Міва",icon:"💙",hp:900,en:900,color:"#8fdcff",speed:235,moves:[["1","⚔️ Простий удар",50,110,"slash"],["2","🛡️ Simple Domain",90,150,"infinity"],["3","💨 Швидкий крок",80,160,"dash"],["4","⚔️ Меч",150,250,"assassin"]],domain:["🛡️","Простий домен"]},
+ino:{name:"Іно",icon:"🎭",hp:1050,en:1000,color:"#c6a7ff",speed:235,moves:[["1","🎭 Нуе-стиль",70,130,"nue"],["2","🐢 Великий дух",90,170,"elephant"],["3","🦌 Дух захисту",110,200,"wolf"],["4","👹 Маска",190,310,"beam"]],domain:["🎭","Чотири звірі"]},
+ryu:{name:"Рю Ішіґорі",icon:"💥",hp:1350,en:1200,color:"#ff9b5c",speed:245,moves:[["1","💥 Granite Blast",80,155,"granite"],["2","👊 Проклятий удар",65,135,"punch"],["3","🌌 Максимальний вибух",180,300,"beam"],["4","💣 Гранітний залп",230,390,"graniteBurst"]],domain:["💥","Відкрита арена Рю"]}
+};
+
+let keys={},selected="gojo",player,enemy,projectiles=[],effects=[],particles=[];
+let running=false,paused=false,last=0,domain=null,domainTimer=0,shake=0,enemyThink=0,attackCooldown=0,dashCooldown=0,combo=0,comboTimer=0,score=0,artifacts=0,pickups=[],telegraphs=[],hazards=[],eventTimer=0,round=1,awakening=false,summons=[],purpleShots=[];
+let level=1,bossAttackTimer=0,bossAttackIndex=0;
+const BOSS_LEVELS=[
+ {id:"jogo",name:"Джого",icon:"🌋",attack:"meteorRain",hp:1500,color:"#ff633d"},
+ {id:"dagon",name:"Даґон",icon:"🌊",attack:"waterTornado",hp:1650,color:"#55d9ff"},
+ {id:"mahito",name:"Махіто",icon:"👿",attack:"soulWave",hp:1550,color:"#7ef0c8"},
+ {id:"kashimo",name:"Касімо",icon:"⚡",attack:"lightningField",hp:1700,color:"#b9e7ff"},
+ {id:"ryu",name:"Рю Ішіґорі",icon:"💥",attack:"graniteBurst",hp:1850,color:"#ff9b5c"},
+ {id:"sukuna",name:"Сукуна",icon:"😈",attack:"crossSlash",hp:2100,color:"#ff536f"},
+ {id:"hanami",name:"Ханамі",icon:"🌳",attack:"rootTrap",hp:1900,color:"#72d36f"},
+ {id:"uraume",name:"Урауме",icon:"❄️",attack:"iceStorm",hp:1750,color:"#9eeaff"},
+ {id:"toji",name:"Тодзі",icon:"🗡️",attack:"assassinDash",hp:2000,color:"#d0d0d0"},
+ {id:"kenjaku",name:"Кендзяку",icon:"🧠",attack:"gravityWell",hp:2200,color:"#c58cff"}
+];
+
+let ryuMegaReady=false;
+let kashimoSpecial=false,kashimoAwakened=false,kashimoRushCooldown=0,kashimo4Ready=false,kashimoAction=null;
+let hakariCasino={active:false,numbers:[],result:"",jackpot:false,jackpotAttack:false,invTimer:0,attackTimer:0,shotTimer:0,rollTimer:0};
+const P={x:0,y:0,vx:0,vy:0,r:22,energy:0,hp:0,maxhp:0,maxen:0,speed:260,inv:0};
+const E={x:0,y:0,r:27,energy:0,hp:0,maxhp:0,maxen:0,speed:200,inv:0,hitFx:0,hitAngle:0};
+
+function setupMenu(){
+ const s=document.getElementById("select");s.innerHTML="";
+ for(const id in CHARS){
+   const b=document.createElement("button");b.className="char"+(id===selected?" active":"");
+   b.textContent=CHARS[id].icon+" "+CHARS[id].name;
+   b.onclick=()=>{selected=id;setupMenu()};
+   s.appendChild(b);
+ }
+}
+setupMenu();
+
+document.getElementById("play").onclick=()=>startGame();
+document.getElementById("again").onclick=()=>{document.getElementById("result").style.display="none";startGame()};
+
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if([" ","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();
+ if(e.key==="1")useMove(0);if(e.key==="2")useMove(1);if(e.key==="3")useMove(2);if(e.key==="4")useMove(3);
+ if(e.key.toLowerCase()==="q")useDomain();
+ if(e.key.toLowerCase()==="p")togglePause();
+ if(e.key===" "){dash()}
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener("mousedown",e=>{if(running)basicAttack(e.clientX,e.clientY)});
+
+function startGame(){
+ level=1;score=0;artifacts=0;combo=0;comboTimer=0;
+ document.getElementById("result").style.display="none";
+ document.getElementById("start").style.display="none";
+ running=true;paused=false;
+ loadLevel();
+}
+
+function loadLevel(){
+ const c=CHARS[selected];
+ const boss=BOSS_LEVELS[level-1];
+ player=c;enemy=CHARS[boss.id];
+ P.x=W*.28;P.y=H*.55;P.hp=P.maxhp=c.hp;P.energy=P.maxen=c.en;P.maxen=c.en;P.speed=c.speed;P.inv=0;P.hitFx=0;P.hitAngle=0;
+ E.x=W*.72;E.y=H*.55;E.hp=E.maxhp=boss.hp;E.energy=E.maxen=enemy.en;E.speed=enemy.speed;E.inv=0;E.hitFx=0;E.hitAngle=0;
+ projectiles=[];effects=[];particles=[];summons=[];purpleShots=[];pickups=[];copiedTechnique=null;ryuMegaReady=false;kashimoSpecial=false;kashimoAwakened=false;kashimoRushCooldown=0;kashimo4Ready=false;kashimoAction=null;copiedTechniqueTimer=0;telegraphs=[];hazards=[];domain=null;domainTimer=0;enemyThink=.8;attackCooldown=0;dashCooldown=0;shake=0;
+ bossAttackTimer=2.0;bossAttackIndex=0;
+ hakariCasino={active:false,numbers:[],result:"",jackpot:false,jackpotAttack:false,invTimer:0,attackTimer:0,shotTimer:0,rollTimer:0};
+ awakening=false;eventTimer=4;round=level;
+ document.getElementById("pause").style.display="none";
+ document.getElementById("pname").textContent=c.icon+" "+c.name;
+ document.getElementById("ename").textContent=boss.icon+" "+boss.name;
+ document.getElementById("levelNum").textContent=level;
+ document.getElementById("bossName").textContent=boss.icon+" "+boss.name;
+ buildMoves();updateHUD();
+ msg("🏆 РІВЕНЬ "+level+" — БОС: "+boss.name.toUpperCase());
+ last=performance.now();
+ requestAnimationFrame(loop);
+}
+
+function enemyDefeated(){
+ if(!running)return;
+ running=false;
+ score+=level*1000;
+ burst(E.x,E.y,enemy.color,120);shake=30;
+ if(level<BOSS_LEVELS.length){
+   document.getElementById("resultTitle").textContent="🏆 РІВЕНЬ "+level+" ПРОЙДЕНО!";
+   document.getElementById("resultText").textContent=player.name+" переміг "+enemy.name+"!\nБонус: "+(level*1000)+" очок. Готується наступний бос...";
+   document.getElementById("result").style.display="flex";
+   setTimeout(()=>{
+     if(level<BOSS_LEVELS.length){
+       level++;
+       document.getElementById("result").style.display="none";
+       running=true;
+       loadLevel();
+     }
+   },1500);
+ }else{
+   document.getElementById("resultTitle").textContent="👑 УСІ 10 РІВНІВ ПРОЙДЕНО!";
+   document.getElementById("resultText").textContent=player.name+" переміг усіх босів!\nОчки: "+score+" • Артефакти: "+artifacts;
+   document.getElementById("result").style.display="flex";
+ }
+}
+
+function buildMoves(){
+ const box=document.getElementById("moves");box.innerHTML="";
+ player.moves.forEach((m,i)=>{
+  let name=m[1];
+  if(selected==="kashimo" && kashimoAwakened){
+   name=["⚡ Міфічний ривок","⚡ Електричний вибух","🩷 Блискавичний розряд","☠️ Миттєве знищення"][i]||name;
+  }
+  const b=document.createElement("button");b.className="move";b.id="m"+i;
+  b.innerHTML=m[0]+" — "+name+"<br><small>⚡ "+m[2]+"</small>";
+  b.onclick=()=>useMove(i);box.appendChild(b);
+ });
+}
+
+function updateHUD(){
+ document.getElementById("php").textContent=Math.max(0,Math.ceil(P.hp))+"/"+P.maxhp;
+ document.getElementById("ehp").textContent=Math.max(0,Math.ceil(E.hp))+"/"+E.maxhp;
+ document.getElementById("ph").style.width=Math.max(0,P.hp/P.maxhp*100)+"%";
+ document.getElementById("eh").style.width=Math.max(0,E.hp/E.maxhp*100)+"%";
+ document.getElementById("pe").style.width=Math.max(0,P.energy/P.maxen*100)+"%";
+ document.getElementById("ee").style.width=Math.max(0,E.energy/E.maxen*100)+"%";
+ player.moves.forEach((m,i)=>{
+  const b=document.getElementById("m"+i);
+  if(b){
+    b.disabled=P.energy<m[2]||!running;
+    if(selected==="kashimo" && kashimoAwakened){
+      if(i===0 && kashimoRushCooldown>0)b.disabled=true;
+      if(i===3 && !kashimo4Ready)b.disabled=true;
+      const names=["⚡ Міфічний ривок","⚡ Електричний вибух","🩷 Блискавичний розряд","☠️ Миттєве знищення"];
+      b.innerHTML=m[0]+" — "+(names[i]||m[1])+"<br><small>⚡ "+m[2]+(i===0&&kashimoRushCooldown>0?" • ⏳ "+kashimoRushCooldown.toFixed(1)+"с":i===3&&!kashimo4Ready?" • 🔒 Після ривка":"")+"</small>";
+    }
+  }
+});
+ document.getElementById("combo").textContent=combo+"x";document.getElementById("score").textContent=score;document.getElementById("artifacts").textContent=artifacts;
+ const ds=document.getElementById("domainState");if(ds){ds.textContent=P.energy>=P.maxen?"ГОТОВО!":"ЗАРЯДЖАЄТЬСЯ";ds.style.color=P.energy>=P.maxen?"#6dff9a":"#aaa";}
+}
+
+function movePlayer(dt){
+ if(kashimoAction)return;
+ let x=0,y=0;
+ if(keys.w||keys.arrowup)y-=1;if(keys.s||keys.arrowdown)y+=1;if(keys.a||keys.arrowleft)x-=1;if(keys.d||keys.arrowright)x+=1;
+ const len=Math.hypot(x,y)||1, boost=keys.shift?1.55:1;
+ P.x+=x/len*P.speed*boost*dt;P.y+=y/len*P.speed*boost*dt;
+ P.x=Math.max(45,Math.min(W-45,P.x));P.y=Math.max(120,Math.min(H-60,P.y));
+}
+
+function dash(){
+ if(!running||dashCooldown>0)return;
+ let x=0,y=0;if(keys.w||keys.arrowup)y--;if(keys.s||keys.arrowdown)y++;if(keys.a||keys.arrowleft)x--;if(keys.d||keys.arrowright)x++;
+ if(!x&&!y)y=-1;const l=Math.hypot(x,y)||1;
+ P.x+=x/l*120;P.y+=y/l*120;P.x=Math.max(40,Math.min(W-40,P.x));P.y=Math.max(110,Math.min(H-50,P.y));
+ P.inv=.38;dashCooldown=.8;burst(P.x,P.y,player.color,25);msg("УХИЛЕННЯ!");
+}
+
+function basicAttack(tx,ty){
+ if(!running||attackCooldown>0)return;
+ const dx=tx-P.x,dy=ty-P.y,l=Math.hypot(dx,dy)||1;
+ if(l>1000)return;
+ if(selected==="yuta"){
+  const copied=enemy.moves[Math.floor(Math.random()*enemy.moves.length)];
+  if(copied){
+   copiedTechnique={name:copied[1],type:copied[4],damage:copied[3],energy:copied[2]};
+   copiedTechniqueTimer=12;
+   msg("📋 ЮТА СКОПІЮВАВ: "+copied[1]);
+   useCopiedTechnique(copiedTechnique,tx,ty);
+  }
+  combo=Math.min(20,combo+1);comboTimer=2.2;score+=45;attackCooldown=.55;burst(P.x,P.y,"#d9eaff",28);updateHUD();return;
+ }
+ if(l<180){ damageEnemy(70*(1+Math.min(combo,8)*.08)); combo=Math.min(20,combo+1);comboTimer=2.2;score+=25+combo*5; }
+ else { spawnOrb(P.x,P.y,tx,ty,18,"#ffffff",520,70*(1+Math.min(combo,8)*.05),"ATTACK"); combo=Math.min(20,combo+1);comboTimer=2.2;score+=15; }
+ burst(E.x,E.y,"#fff",12);attackCooldown=.32;
+}
+function useCopiedTechnique(m,tx,ty){
+ if(!m)return;const damage=Math.max(80,m.damage||120),type=m.type;
+ if(type==="blue")spawnOrb(P.x,P.y,tx,ty,150,"#57a6ff",18,damage,"COPY BLUE");
+ else if(type==="red")spawnOrb(P.x,P.y,tx,ty,110,"#ff315c",20,damage,"COPY RED");
+ else if(type==="purple")spawnPurple();
+ else if(type==="slash"||type==="cleave"||type==="dismantle")spawnSlash(E.x,E.y,"#cfd8ff",damage);
+ else if(type==="beam"||type==="granite")spawnBeam(P.x,P.y,tx,ty,"#8fdcff",120,damage);
+ else if(type==="fire"){const a=Math.atan2(ty-P.y,tx-P.x);projectiles.push({x:P.x+Math.cos(a)*58,y:P.y+Math.sin(a)*58,startX:P.x,startY:P.y,vx:Math.cos(a)*470,vy:Math.sin(a)*470,r:30,color:"#ff6b20",damage:damage,label:"COPY FUGA",life:1.6,maxDistance:720,trail:[],fuga:true,angle:a});}
+ else if(type==="blood")spawnOrb(P.x,P.y,tx,ty,100,"#ff164e",22,damage,"COPY BLOOD");
+ else if(type==="chain")spawnOrb(P.x,P.y,tx,ty,75,"#bdbdbd",16,damage,"COPY CHAIN");
+ else if(type==="wolf")summon("Copied Divine Dog","🐺",150,damage*.65,3,"#aab6ff");
+ else if(type==="nue")summon("Copied Nue","🦅",180,damage*.7,3.2,"#6c7dff");
+ else if(type==="elephant")summon("Copied Elephant","🐘",210,damage*.7,3.5,"#62a9ff");
+ else if(type==="punch"||type==="assassin")damageEnemy(damage);
+ else if(type==="dash"){dash();damageEnemy(damage)}
+ else spawnOrb(P.x,P.y,tx,ty,80,"#d9eaff",260,damage,"COPIED TECHNIQUE");
+ burst(P.x,P.y,"#d9eaff",24);shake=10;
+}
+
+function startKashimoRush(){
+ if(kashimoRushCooldown>0 || kashimoAction || !kashimoAwakened)return;
+ kashimoRushCooldown=7;
+ kashimo4Ready=false;
+ const a=Math.atan2(E.y-P.y,E.x-P.x);
+ kashimoAction={phase:"rushCharge",t:0,max:.8,a,startX:P.x,startY:P.y,targetX:E.x,targetY:E.y,trail:[]};
+ attackCooldown=1.2;
+ msg("⚡ КАСІМО НАКОПИЧУЄ ЕНЕРГІЮ...");
+}
+
+function startKashimoUltimate(){
+ if(kashimoAction || !kashimo4Ready || !kashimoAwakened)return;
+ const a=Math.atan2(E.y-P.y,E.x-P.x);
+ kashimoAction={phase:"ultimateCharge",t:0,max:1.45,a,startX:P.x,startY:P.y,targetX:E.x,targetY:E.y,trail:[]};
+ kashimo4Ready=false;
+ attackCooldown=2;
+ msg("☠️ КАСІМО: СМЕРТЕЛЬНА ЕНЕРГІЯ НАКОПИЧУЄТЬСЯ...");
+}
+
+function updateKashimoSpecial(dt){
+ if(kashimoRushCooldown>0){
+   kashimoRushCooldown=Math.max(0,kashimoRushCooldown-dt);
+   if(Math.floor(kashimoRushCooldown*10)%5===0)updateHUD();
+ }
+ if(!kashimoAction)return;
+ const a=kashimoAction;
+ a.t+=dt;
+ if(a.phase==="rushCharge"){
+   if(a.t>=a.max){
+     a.phase="rush";a.t=0;
+     a.startX=P.x;a.startY=P.y;a.targetX=E.x;a.targetY=E.y;
+     a.a=Math.atan2(a.targetY-a.startY,a.targetX-a.startX);
+     msg("⚡ КАСІМО — ШВИДКІСТЬ!");
+   }
+ }else if(a.phase==="rush"){
+   const k=Math.min(1,a.t/.20),ease=1-Math.pow(1-k,3);
+   const tx=a.targetX-Math.cos(a.a)*78,ty=a.targetY-Math.sin(a.a)*78;
+   P.x=a.startX+(tx-a.startX)*ease;P.y=a.startY+(ty-a.startY)*ease;
+   a.trail.push({x:P.x,y:P.y,t:.45});if(a.trail.length>26)a.trail.shift();
+   if(a.t>=.20){
+     kashimoAction=null;kashimo4Ready=true;
+     burst(P.x,P.y,"#9aefff",85);burst(P.x,P.y,"#ff75df",55);
+     msg("⚡ РИВОК ЗАВЕРШЕНО — 4 ГОТОВА!");
+     updateHUD();
+   }
+ }else if(a.phase==="ultimateCharge"){
+   if(a.t>=a.max){
+     a.phase="ultimateDash";a.t=0;
+     a.startX=P.x;a.startY=P.y;a.targetX=E.x;a.targetY=E.y;
+     a.a=Math.atan2(a.targetY-a.startY,a.targetX-a.startX);
+     msg("☠️ КАСІМО — ВИРВАВСЯ ВПЕРЕД!");
+   }
+ }else if(a.phase==="ultimateDash"){
+   const k=Math.min(1,a.t/.32),ease=1-Math.pow(1-k,2);
+   const tx=a.targetX-Math.cos(a.a)*18,ty=a.targetY-Math.sin(a.a)*18;
+   P.x=a.startX+(tx-a.startX)*ease;P.y=a.startY+(ty-a.startY)*ease;
+   a.trail.push({x:P.x,y:P.y,t:.5});if(a.trail.length>36)a.trail.shift();
+   if(a.t>=.32){
+     P.x=tx;P.y=ty;E.hp=0;
+     burst(E.x,E.y,"#ff7fe5",180);burst(E.x,E.y,"#8fe8ff",150);
+     shake=40;msg("☠️ МИТТЄВЕ ЗНИЩЕННЯ!");
+     kashimoAction=null;enemyDefeated();
+   }
+ }
+}
+
+function drawKashimoCinematic(){
+ if(!kashimoAction || selected!=="kashimo")return;
+ const a=kashimoAction,k=Math.min(1,a.t/a.max);
+ ctx.save();ctx.globalCompositeOperation="screen";
+ if(a.phase==="rushCharge" || a.phase==="ultimateCharge"){
+   const c=a.phase==="rushCharge"?55+45*k:70+85*k;
+   const colors=["#65d8ff","#ff75df","#151827"];
+   for(let q=0;q<9;q++){
+     const ang=q*Math.PI*2/9+performance.now()/700,rr=c+Math.sin(performance.now()/120+q)*10;
+     ctx.globalAlpha=.2+.12*Math.sin(performance.now()/100+q);
+     ctx.strokeStyle=colors[q%3];ctx.shadowBlur=30;ctx.shadowColor=colors[q%3];ctx.lineWidth=6;
+     ctx.beginPath();ctx.arc(P.x+Math.cos(ang)*20,P.y+Math.sin(ang)*20,rr,ang-.7,ang+.7);ctx.stroke();
+   }
+   const rg=ctx.createRadialGradient(P.x,P.y,2,P.x,P.y,c*.58);
+   rg.addColorStop(0,"#fff");rg.addColorStop(.3,"#8fe8ff");rg.addColorStop(.7,"#ff72df");rg.addColorStop(1,"#05060c");
+   ctx.globalAlpha=.95;ctx.fillStyle=rg;ctx.shadowBlur=45;ctx.shadowColor="#c8a0ff";
+   ctx.beginPath();ctx.arc(P.x,P.y,c*.46,0,Math.PI*2);ctx.fill();
+   ctx.globalAlpha=.95;ctx.fillStyle="#fff";ctx.font="900 18px Arial";ctx.textAlign="center";
+   ctx.fillText(a.phase==="rushCharge"?"⚡ НАКОПИЧЕННЯ ЕНЕРГІЇ":"☠️ НАКОПИЧЕННЯ СМЕРТЕЛЬНОЇ ЕНЕРГІЇ",P.x,P.y-90);
+ }else{
+   a.trail.forEach((p,i)=>{
+     const f=i/a.trail.length;ctx.globalAlpha=f*.6;
+     ctx.fillStyle=i%2?"#ff6edc":"#62dfff";ctx.shadowBlur=30;ctx.shadowColor=ctx.fillStyle;
+     ctx.beginPath();ctx.arc(p.x,p.y,8+20*f,0,Math.PI*2);ctx.fill();
+   });
+   const endX=a.targetX||E.x,endY=a.targetY||E.y;
+   ctx.globalAlpha=.85;ctx.strokeStyle="#62dfff";ctx.shadowBlur=35;ctx.shadowColor="#ff62de";ctx.lineWidth=a.phase==="ultimateDash"?24:15;
+   ctx.beginPath();ctx.moveTo(P.x,P.y);ctx.lineTo(endX,endY);ctx.stroke();
+   ctx.strokeStyle="#ff67dc";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(P.x,P.y);ctx.lineTo(endX,endY);ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function useMove(i){
+ if(!running)return;
+ const m=player.moves[i];if(!m)return;
+ const type=m[4];
+
+ if(selected==="kashimo" && kashimoAwakened){
+   if(P.energy<m[2])return;
+   if(i===0){P.energy-=m[2];startKashimoRush();updateHUD();return;}
+   if(i===3){P.energy-=m[2];startKashimoUltimate();updateHUD();return;}
+   P.energy-=m[2];score+=25;combo=Math.min(20,combo+1);comboTimer=2.2;
+   if(i===1){
+     const a=Math.atan2(E.y-P.y,E.x-P.x);
+     effects.push({type:"kashimoBurst",x:E.x,y:E.y,t:.7,max:.7,hit:false,damage:260});
+     for(let n=0;n<5;n++){
+       const aa=a+(n-2)*.24;
+       projectiles.push({x:P.x+Math.cos(aa)*45,y:P.y+Math.sin(aa)*45,vx:Math.cos(aa)*360,vy:Math.sin(aa)*360,r:14+Math.random()*8,color:n%2?"#ff75df":"#65d8ff",damage:65,label:"MYTHIC LIGHTNING",life:1.5,trail:[]});
+     }
+     msg("⚡ ЕЛЕКТРИЧНИЙ ВИБУХ!");
+   }else if(i===2){
+     const aa=Math.atan2(E.y-P.y,E.x-P.x);
+     effects.push({type:"kashimoBeam",x:P.x,y:P.y,a:aa,t:.75,max:.75,hit:false,damage:340});
+     msg("🩷⚡ БЛИСКАВИЧНИЙ РОЗРЯД!");
+   }
+   shake=12;updateHUD();return;
+ }
+
+ if(P.energy<m[2])return;
+ P.energy-=m[2];
+ score+=20;combo=Math.min(20,combo+1);comboTimer=2.2;
+
+ // Рю: після завершення власного розширення 4 = Мега Бластер.
+ if(selected==="ryu" && i===3 && ryuMegaReady){
+   const cost=390;
+   if(P.energy<cost){msg("⚡ ПОТРІБНО 390 ЕНЕРГІЇ ДЛЯ МЕГА БЛАСТЕРА!");return;}
+   P.energy-=cost; attackCooldown=1.2; combo=Math.min(20,combo+2); comboTimer=2.2; score+=80;
+   const a=Math.atan2(E.y-P.y,E.x-P.x);
+   effects.push({type:"ryuMegaCharge",x:P.x+Math.cos(a)*42,y:P.y+Math.sin(a)*42,a,t:.65,max:.65});
+   setTimeout(()=>{
+     if(!running)return;
+     effects.push({type:"ryuMegaBeam",x:P.x+Math.cos(a)*48,y:P.y+Math.sin(a)*48,a,t:1.15,max:1.15,damage:720,hit:false});
+     burst(P.x+Math.cos(a)*48,P.y+Math.sin(a)*48,"#ff9b5c",95);
+     shake=28;
+     msg("💥 РЮ — МЕГА БЛАСТЕР!");
+   },650);
+   updateHUD(); return;
+ }
+
+ if(P.energy<m[2])return;
+ P.energy-=m[2];
+ score+=20;combo=Math.min(20,combo+1);comboTimer=2.2;
+ if(type==="dash"){dash();damageEnemy(170)}
+ if(type==="boogie"){const px=P.x,py=P.y;P.x=E.x;P.y=E.y;E.x=px;E.y=py;P.inv=.35;E.inv=.25;burst(P.x,P.y,"#c78cff",45);burst(E.x,E.y,"#c78cff",45);msg("👏 BOOGIE WOOGIE — МІСЦЯ ЗМІНЕНО!");shake=12;updateHUD();return}
+ if(type==="getosummon"){summon("Cursed Spirit", "👹", 180, 85, 7, "#9d78ff");summon("Snake Curse", "🐍", 220, 100, 7, "#b987ff");summon("Flying Curse", "🪽", 150, 70, 6, "#d7b7ff");}
+ if(type==="infinity"){P.inv=2.5;effects.push({type:"infinity",x:P.x,y:P.y,t:2.5,max:2.5});msg("♾️ БЕЗМЕЖНІСТЬ");return}
+ if(type==="blue")spawnOrb(P.x,P.y,E.x,E.y,150,"#57a6ff",18,90,"BLUE");
+ if(type==="red")spawnOrb(P.x,P.y,E.x,E.y,110,"#ff315c",20,110,"RED");
+ if(type==="purple")spawnPurple();
+ if(type==="slash")spawnSlash(E.x,E.y,"#cfd8ff",150);
+ if(type==="rika")summonRika();
+ if(type==="copy"){if(selected==="yuta"&&copiedTechnique){useCopiedTechnique(copiedTechnique,E.x,E.y);msg("📋 КОПІЯ: "+copiedTechnique.name)}else if(selected==="yuta")msg("📋 Спочатку натисни удар, щоб скопіювати техніку!");else spawnOrb(P.x,P.y,E.x,E.y,90,"#8effe5",22,180,"COPY")}
+ if(type==="beam")spawnBeam(P.x,P.y,E.x,E.y,"#69b8ff",120,230);
+ if(type==="cleave")spawnSlash(E.x,E.y,"#ff5c75",180);
+ if(type==="dismantle")spawnOrb(P.x,P.y,E.x,E.y,80,"#ff4c70",24,190,"DISMANTLE");
+ if(type==="fire")spawnFuga();
+ if(type==="blood")spawnOrb(P.x,P.y,E.x,E.y,100,"#ff164e",22,220,"BLOOD");
+ if(type==="wolf")summon("Divine Dog", "🐺", 150, 190, 2.8, "#aab6ff");
+ if(type==="nue")summon("Nue", "🦅", 180, 230, 3.2, "#6c7dff");
+ if(type==="elephant")summon("Max Elephant", "🐘", 210, 260, 3.5, "#62a9ff");
+ if(type==="shadow")summon("Shadow", "🌑", 130, 170, 3.0, "#6f45ff");
+ if(type==="judgement"){effects.push({type:"judgement",x:E.x,y:E.y,t:3.2,max:3.2});msg("⚖️ DEADLY SENTENCING!");setTimeout(()=>{if(running)damageEnemy(260)},900);}
+ if(type==="volcano"){hazards.push({x:E.x,y:E.y,r:95,t:4.5,max:4.5,color:"#ff633d",damage:55});msg("🌋 ВУЛКАН ВИВЕРГАЄ ЛАВУ!");burst(E.x,E.y,"#ff633d",70);}
+ if(type==="getoCurses"){summon("Rainbow Dragon", "🐉", 300, 120, 9, "#9d78ff");summon("Smallpox Curse", "🦠", 230, 95, 8, "#c69cff");summon("Serpent Curse", "🐍", 250, 110, 8, "#8d6cff");}
+ if(type==="punch")spawnSlash(E.x,E.y,"#ffd45c",140);
+ if(type==="jack")spawnOrb(P.x,P.y,E.x,E.y,105,"#ffcf54",22,200,"JACKPOT?");
+ if(type==="jackpot"){
+   if(selected!=="hakari" || !hakariCasino.jackpotAttack){msg("🎰 СПОЧАТКУ ВИГРАЙ У КАЗИНО!");return;}
+   const dx=E.x-P.x,dy=E.y-P.y,dist=Math.hypot(dx,dy)||1;
+   P.x=Math.max(45,Math.min(W-45,E.x-dx/dist*72)); P.y=Math.max(115,Math.min(H-45,E.y-dy/dist*72));
+   E.vx=(dx/dist)*-850; E.vy=(dy/dist)*-850; E.inv=.15;
+   damageEnemy(hakariCasino.jackpot?420:300); burst(P.x,P.y,"#39ff88",65); burst(E.x,E.y,"#39ff88",85); shake=22;
+   msg(hakariCasino.jackpot?"🎰 JACKPOT — ТЕЛЕПОРТ-УДАР!":"🎰 ДЖЕКПОТ-АТАКА!");
+   hakariCasino.attackTimer=1.2;
+ }
+ if(type==="dash"){dash();damageEnemy(170)}
+ if(type==="chain")spawnOrb(P.x,P.y,E.x,E.y,75,"#bdbdbd",16,210,"CHAIN");
+ if(type==="assassin"){damageEnemy(390);P.inv=.5;burst(E.x,E.y,"#fff",45);msg("☠️ АСАСИН");}
+ shake=8;updateHUD();
+}
+
+function rollHakariCasino(){
+ hakariCasino.active=true; hakariCasino.rollTimer=3.2;
+ hakariCasino.numbers=[1+Math.floor(Math.random()*9),1+Math.floor(Math.random()*9),1+Math.floor(Math.random()*9)];
+ const [a,b,c]=hakariCasino.numbers;
+ if(a===b&&b===c){
+  hakariCasino.result="🎰 ДЖЕКПОТ! 3 ОДНАКОВІ"; hakariCasino.jackpot=true; hakariCasino.jackpotAttack=true;
+  hakariCasino.invTimer=60; hakariCasino.attackTimer=60; hakariCasino.shotTimer=.2; P.inv=60; P.hp=P.maxhp; P.energy=P.maxen;
+  burst(P.x,P.y,"#39ff88",110); msg("🎰🎰🎰 ДЖЕКПОТ! 60 СЕКУНД НЕВРАЗЛИВОСТІ!");
+ }else if(a===b||a===c||b===c){
+  hakariCasino.result="🎰 2 ОДНАКОВІ — ДЖЕКПОТ-АТАКА"; hakariCasino.jackpot=false; hakariCasino.jackpotAttack=true; hakariCasino.attackTimer=12;
+  burst(P.x,P.y,"#ffd447",80); msg("🎰 2 ОДНАКОВІ! ДЖЕКПОТ-АТАКА!");
+ }else{
+  hakariCasino.result="❌ 3 РІЗНІ — ДЖЕКПОТУ НЕМАЄ"; hakariCasino.jackpot=false; hakariCasino.jackpotAttack=false; hakariCasino.attackTimer=0; msg("🎰 НЕ ПОЩАСТИЛО!");
+ }
+}
+function updateHakariCasino(dt){
+ if(!hakariCasino.active)return;
+ if(hakariCasino.rollTimer>0)hakariCasino.rollTimer-=dt;
+ if(hakariCasino.jackpot){
+  hakariCasino.invTimer=Math.max(0,hakariCasino.invTimer-dt); hakariCasino.attackTimer=Math.max(0,hakariCasino.attackTimer-dt); P.inv=hakariCasino.invTimer;
+  hakariCasino.shotTimer-=dt;
+  if(hakariCasino.shotTimer<=0 && running){spawnOrb(P.x,P.y,E.x,E.y,14,"#39ff88",620,105,"HAKARI GREEN"); burst(P.x,P.y,"#39ff88",8); hakariCasino.shotTimer=.65;}
+  if(hakariCasino.invTimer<=0){hakariCasino.jackpot=false;hakariCasino.jackpotAttack=false;P.inv=0;hakariCasino.result="🎰 ДЖЕКПОТ ЗАКІНЧИВСЯ";msg("🎰 60 СЕКУНД ЗАКІНЧИЛИСЯ!");}
+ }else if(hakariCasino.jackpotAttack){hakariCasino.attackTimer=Math.max(0,hakariCasino.attackTimer-dt);if(hakariCasino.attackTimer<=0)hakariCasino.jackpotAttack=false;}
+ if(hakariCasino.active && !hakariCasino.jackpot && !hakariCasino.jackpotAttack && hakariCasino.rollTimer<=0 && domain===null)hakariCasino.active=false;
+}
+function drawHakariCasino(){
+ if(!hakariCasino.active || selected!=="hakari")return;
+ const cx=W/2,cy=150; ctx.save(); ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.shadowBlur=28;ctx.shadowColor=hakariCasino.jackpot?"#39ff88":"#ffd447";ctx.fillStyle="#080d0aee";ctx.strokeStyle=hakariCasino.jackpot?"#39ff88":"#ffd447";ctx.lineWidth=4;
+ ctx.beginPath();ctx.roundRect(cx-250,cy-45,500,125,18,18);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+ ctx.fillStyle="#fff";ctx.font="900 18px Arial";ctx.fillText("🎰 СМЕРТЕЛЬНА ГРА — КАЗИНО",cx,cy-22);
+ const nums=hakariCasino.numbers.length?hakariCasino.numbers:["?","?","?"];
+ for(let i=0;i<3;i++){const x=cx-130+i*130;ctx.fillStyle="#f5f5f5";ctx.strokeStyle=hakariCasino.jackpot?"#39ff88":"#ffcf54";ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x-48,cy+2,96,58,12,12);ctx.fill();ctx.stroke();ctx.fillStyle="#101010";ctx.font="900 34px Arial";ctx.fillText(nums[i],x,cy+31);}
+ ctx.fillStyle=hakariCasino.jackpot?"#39ff88":hakariCasino.jackpotAttack?"#ffd447":"#ff6b6b";ctx.font="900 15px Arial";ctx.fillText(hakariCasino.result,cx,cy+102);
+ if(hakariCasino.jackpot){ctx.fillStyle="#39ff88";ctx.font="900 17px Arial";ctx.fillText("♾️ НЕВРАЗЛИВІСТЬ: "+Math.ceil(hakariCasino.invTimer)+" с",cx,cy+128);}
+ ctx.restore();
+}
+
+function useDomain(){
+ if(!running)return;
+ if(P.energy<P.maxen){msg("⚡ СПОЧАТКУ ЗАРЯДИ ЕНЕРГІЮ ПОВНІСТЮ!");return;}
+ P.energy=0;
+ domain={owner:"player",name:player.domain[1],t:6.0,max:6.0,type:selected};
+ if(selected==="kashimo"){
+   kashimoSpecial=true;kashimoAwakened=false;kashimoRushCooldown=0;kashimo4Ready=false;kashimoAction=null;
+   buildMoves();
+ }
+ // Під час розширення тільки гравець може завдавати шкоди.
+ projectiles=[];
+ telegraphs=[];
+ hazards=[];
+ if(selected==="yuta"){summonRika();effects.push({type:"yutaDomainBlast",x:P.x,y:P.y,t:1.25,max:1.25,hit:false});msg("👻 РІКА — ВЕЛИКИЙ СПАЛАХ ВПЕРЕД!")}
+ if(selected==="sukuna")effects.push({type:"sukunaShrine",x:P.x,y:P.y,t:6.0,max:6.0});
+ if(selected==="higuruma")effects.push({type:"judgementDomain",x:E.x,y:E.y,t:6.0,max:6.0});
+ if(selected==="jogo")for(let n=0;n<5;n++)hazards.push({x:E.x+(Math.random()-.5)*260,y:E.y+(Math.random()-.5)*180,r:65,t:6.0,max:6.0,color:"#ff633d",damage:45});
+ if(selected==="geto"){summon("Special Grade Curse","👹",380,145,6.0,"#a875ff");summon("Dragon Curse","🐉",330,125,6.0,"#b98cff");}
+ if(selected==="hakari")rollHakariCasino();
+ if(selected==="toge"){
+   effects.push({type:"togeWave",x:P.x,y:P.y,r:0,speed:850,t:5.5,max:5.5,hit:false});
+   msg("🌊 ТИША — СМЕРТЕЛЬНА ХВИЛЯ!");
+ }
+ domainTimer=6.0;effects.push({type:"domain",owner:"player",t:6.0,max:6.0});
+ msg("🌌 РОЗШИРЕННЯ ТЕРИТОРІЇ — "+player.domain[1].toUpperCase());
+ shake=18;burst(P.x,P.y,player.color,100);
+}
+
+function summon(name,icon,hp,damage,duration,color){
+ summons.push({name,icon,hp,maxhp:hp,damage,duration,maxduration:duration,color,x:P.x+(Math.random()-.5)*70,y:P.y+(Math.random()-.5)*70,cd:.2,angle:Math.random()*6.28,kind:name.toLowerCase().replace(/\\s/g,"")});
+ msg("🌑 ПРИЗИВ: "+name);
+ burst(P.x,P.y,color,38);
+}
+function summonRika(){
+ summons.push({name:"Ріка",icon:"👻",hp:700,maxhp:700,damage:105,duration:9,maxduration:9,color:"#d9eaff",x:P.x+45,y:P.y-25,cd:.35,angle:0,blastCd:1.6,rika:true});
+ msg("👻 РІКА — ПОВНИЙ ПРИЗИВ!");
+ burst(P.x,P.y,"#d9eaff",65); shake=10;
+}
+
+function spawnPurple(){
+ const dx=E.x-P.x,dy=E.y-P.y,l=Math.hypot(dx,dy)||1;
+ const angle=Math.atan2(dy,dx);
+ const chargeTime=1.35;
+ // Під час злиття снаряд ще не летить. Він стартує тільки після завершення анімації.
+ purpleShots.push({
+   x:P.x+dx/l*55,y:P.y+dy/l*55,
+   vx:dx/l*430,vy:dy/l*430,
+   r:42,life:4.5,trail:[],charge:chargeTime,angle
+ });
+ effects.push({
+   type:"purpleFusion",
+   x:P.x,y:P.y,tx:E.x,ty:E.y,t:chargeTime,max:chargeTime,angle
+ });
+ msg("🟣 ПУРПУРНИЙ — СИНІЙ + ЧЕРВОНИЙ!");
+ shake=16;
+}
+
+function updateHazards(dt){
+ for(let i=hazards.length-1;i>=0;i--){const h=hazards[i];h.t-=dt; if(Math.hypot(P.x-h.x,P.y-h.y)<h.r){damagePlayer(h.damage*dt);burst(P.x,P.y,h.color,2);} if(h.t<=0)hazards.splice(i,1);}
+}
+
+function updateSummons(dt){
+ for(let i=summons.length-1;i>=0;i--){
+  const s=summons[i];
+  s.duration-=dt;s.cd-=dt;s.angle+=dt*2;
+  if(s.hitFlash>0)s.hitFlash-=dt;
+  if(s.rika)s.blastCd-=dt;
+
+  const dx=E.x-s.x,dy=E.y-s.y,l=Math.hypot(dx,dy)||1;
+  const nx=dx/l,ny=dy/l;
+  if(s.rika){s.x=P.x-48;s.y=P.y+42}
+  else{
+    s.x+=nx*210*dt;
+    s.y+=ny*210*dt;
+  }
+
+  if(s.rika && s.blastCd<=0 && s.duration>0){
+    effects.push({type:"rikaBlast",x:s.x,y:s.y,t:.42,max:.42,hit:false});
+    s.blastCd=2.25;burst(s.x,s.y,"#d9eaff",28);shake=8;
+  }
+
+  if(s.cd<=0 && l<135){
+    damageEnemy(s.damage);
+    s.cd=.8;
+    burst(E.x,E.y,s.color,16);
+  }
+
+  if(s.duration<=0 || s.hp<=0){
+    summons.splice(i,1);
+  }
+ }
+}
+function updatePurple(dt){
+ for(let i=purpleShots.length-1;i>=0;i--){const p=purpleShots[i];p.life-=dt;
+  if(p.charge>0){p.charge-=dt;continue}
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.trail.push([p.x,p.y]);if(p.trail.length>18)p.trail.shift();
+  if(Math.hypot(p.x-E.x,p.y-E.y)<p.r+E.r){damageEnemy(240);burst(p.x,p.y,"#d78cff",100);effects.push({type:"purpleImpact",x:p.x,y:p.y,t:.8,max:.8});purpleShots.splice(i,1);continue}
+  if(p.life<=0||p.x<-100||p.x>W+100||p.y<70||p.y>H+100)purpleShots.splice(i,1);
+ }
+}
+
+function spawnFuga(){
+ const dx=E.x-P.x,dy=E.y-P.y,l=Math.hypot(dx,dy)||1;
+ const a=Math.atan2(dy,dx);
+ projectiles.push({x:P.x+Math.cos(a)*58,y:P.y+Math.sin(a)*58,startX:P.x,startY:P.y,vx:Math.cos(a)*470,vy:Math.sin(a)*470,r:30,color:"#ff6b20",damage:700,label:"FUGA",life:1.6,maxDistance:720,trail:[],fuga:true,angle:a});
+ effects.push({type:"fugaCharge",x:P.x,y:P.y,a,t:.45,max:.45});
+ msg("🔥 ФУГА — ВОГНЯНА СТРІЛА!");
+ shake=12;
+}
+
+function spawnOrb(x,y,tx,ty,r,color,speed,damage,label){
+ const dx=tx-x,dy=ty-y,l=Math.hypot(dx,dy)||1;
+ projectiles.push({x,y,vx:dx/l*speed,vy:dy/l*speed,r,color,damage,label,life:5,trail:[]});
+ msg(label);
+}
+
+function spawnBeam(x,y,tx,ty,color,width,damage){
+ const a=Math.atan2(ty-y,tx-x);
+ effects.push({type:"beam",x,y,a,width,damage,t:.55,max:.55,color});
+ damageEnemy(damage*.15);
+ shake=14;
+}
+
+function spawnSlash(x,y,color,damage){
+ effects.push({type:"slash",x,y,r:18,t:.42,max:.42,color,damage});
+ setTimeout(()=>{if(running)damageEnemy(damage)},170);
+ msg("⚔️ РОЗСІЧЕННЯ");
+}
+
+function damageEnemy(d){
+ if(E.inv>0)return;
+ const finalD=d*(1+(awakening?.18:0))*(1+Math.min(combo,10)*.025);
+ E.hp-=finalD;E.inv=.12;score+=Math.round(finalD/3);burst(E.x,E.y,"#ff4266",18);
+ if(Math.random()<.08){artifacts++;spawnPickup(E.x,E.y,"artifact")}
+ if(E.hp<=0)enemyDefeated();
+}
+
+
+function damagePlayer(d){
+ if(domain)return;
+ if(P.inv>0)return;
+ P.hp-=d;burst(P.x,P.y,"#fff",15);shake=10;
+ if(P.hp/P.maxhp<.25&&!awakening){awakening=true;P.energy=P.maxen;burst(P.x,P.y,"#ffd45c",70);msg("🔥 ПРОБУДЖЕННЯ! Шкода +18%");}
+ if(P.hp<=0)end(false);
+}
+
+
+function spawnPickup(x,y,type){
+ pickups.push({x,y,type,r:13,t:10,bob:Math.random()*6});
+}
+function spawnRandomPickup(){
+ const side=Math.random()<.5?45:W-45;
+ const y=150+Math.random()*(H-230);
+ spawnPickup(side,y,Math.random()<.65?"energy":"heal");
+}
+function spawnTelegraph(x,y,r,delay,damage,color="#ff304f"){
+ telegraphs.push({x,y,r,t:delay,max:delay,damage,color});
+}
+function updateTelegraphs(dt){
+ for(let i=telegraphs.length-1;i>=0;i--){
+  const z=telegraphs[i];z.t-=dt;
+  if(z.t<=0){
+   const d=Math.hypot(P.x-z.x,P.y-z.y);
+   if(!domain && d<z.r+P.r)damagePlayer(z.damage);
+   if(z.meteor)burst(z.x,z.y,"#ff633d",65);
+   if(z.lightning)burst(z.x,z.y,"#65d8ff",55);
+   if(z.ice)burst(z.x,z.y,"#9eeaff",55);
+   burst(z.x,z.y,z.color,30);shake=12;telegraphs.splice(i,1);
+  }
+ }
+ for(let i=hazards.length-1;i>=0;i--){
+  const h=hazards[i];h.t-=dt;
+  if(!domain && Math.hypot(P.x-h.x,P.y-h.y)<h.r+P.r)damagePlayer(55*dt);
+  if(h.t<=0)hazards.splice(i,1);
+ }
+ for(let i=pickups.length-1;i>=0;i--){
+  const q=pickups[i];q.t-=dt;q.bob+=dt*4;
+  if(Math.hypot(P.x-q.x,P.y-q.y)<q.r+P.r){
+   if(q.type==="heal"){P.hp=Math.min(P.maxhp,P.hp+180);msg("❤️ Відновлення HP");}
+   else if(q.type==="energy"){P.energy=Math.min(P.maxen,P.energy+260);msg("⚡ Енергія +260");}
+   else {score+=500;artifacts++;msg("💠 АРТЕФАКТ +500");}
+   burst(q.x,q.y,q.type==="heal"?"#4dff88":q.type==="energy"?"#5d9dff":"#ffd45c",25);pickups.splice(i,1);
+  } else if(q.t<=0)pickups.splice(i,1);
+ }
+}
+function spawnHazard(){
+ const x=100+Math.random()*(W-200),y=160+Math.random()*(H-250);
+ hazards.push({x,y,r:55,t:5});
+}
+function togglePause(){
+ if(!running)return;paused=!paused;
+ document.getElementById("pause").style.display=paused?"flex":"none";
+ if(!paused){last=performance.now();requestAnimationFrame(loop);}
+}
+function enemyAI(dt){
+ enemyThink-=dt;
+ const dx=P.x-E.x,dy=P.y-E.y,l=Math.hypot(dx,dy)||1;
+ // Бос підходить до гравця, але зупиняється на безпечній дистанції.
+ const stopDistance=P.r+E.r+95;
+ if(l>stopDistance){
+   const move=Math.min(E.speed*.18*dt,l-stopDistance);
+   E.x+=dx/l*move;E.y+=dy/l*move;
+ }
+ E.x=Math.max(50,Math.min(W-50,E.x));E.y=Math.max(120,Math.min(H-60,E.y));
+ bossAttackTimer-=dt;
+ if(bossAttackTimer<=0){
+   const boss=BOSS_LEVELS[level-1];
+   bossAttackTimer=Math.max(.9,2.0-level*.07)+Math.random()*.8;
+   bossAttackIndex++;
+   enemyAttack(boss.attack);
+ }
+ if(enemyThink<=0){
+   enemyThink=.8+Math.random()*.8;
+   if(l<230 && Math.random()<.35){
+     const a=enemy.moves[Math.floor(Math.random()*enemy.moves.length)];
+     if(E.energy>=a[2]){E.energy-=a[2];enemyAttack(a[4]);}
+   }
+ }
+}
+
+function spawnEnemyFuga(){
+ const a=Math.atan2(P.y-E.y,P.x-E.x);
+ projectiles.push({x:E.x+Math.cos(a)*58,y:E.y+Math.sin(a)*58,startX:E.x,startY:E.y,vx:Math.cos(a)*390,vy:Math.sin(a)*390,r:32,color:"#ff5a18",damage:280,label:"FUGA",life:1.8,maxDistance:720,trail:[],fuga:true,angle:a,enemyShot:true});
+ msg("🔥 СУКУНА: ФУГА!");
+ shake=10;
+}
+
+function enemyAttack(type){
+ const warnX=P.x+(Math.random()-.5)*90,warnY=P.y+(Math.random()-.5)*90;
+ spawnTelegraph(warnX,warnY,70,0.65,95);
+ if(type==="granite"){spawnOrb(E.x,E.y,P.x,P.y,32,"#ff9b5c",310,210,"GRANITE BLAST");projectiles[projectiles.length-1].enemyShot=true;}
+ else if(type==="graniteBurst"){for(let i=0;i<5;i++){const a=Math.atan2(P.y-E.y,P.x-E.x)+(i-2)*.16;projectiles.push({x:E.x,y:E.y,vx:Math.cos(a)*240,vy:Math.sin(a)*240,r:24,color:"#ff9b5c",damage:115,label:"GRANITE",life:3.5,trail:[]});}}
+ else if(type==="fire")spawnEnemyFuga();
+ else if(type==="blood"){spawnOrb(E.x,E.y,P.x,P.y,85,"#ff1f4f",100,150,"BLOOD");projectiles[projectiles.length-1].enemyShot=true;}
+ else if(type==="nue"){spawnOrb(E.x,E.y,P.x,P.y,90,"#697dff",115,150,"NUE");projectiles[projectiles.length-1].enemyShot=true;}
+ else if(type==="wolf"){spawnOrb(E.x,E.y,P.x,P.y,65,"#aab6ff",130,135,"WOLF");projectiles[projectiles.length-1].enemyShot=true;}
+ else if(type==="elephant"){spawnOrb(E.x,E.y,P.x,P.y,110,"#5faaff",75,180,"WATER");projectiles[projectiles.length-1].enemyShot=true;}
+ else if(type==="shadow"){spawnOrb(E.x,E.y,P.x,P.y,90,"#6d3cff",90,190,"SHADOW");projectiles[projectiles.length-1].enemyShot=true;}
+ else if(type==="cleave"||type==="dismantle"||type==="slash")spawnSlash(P.x,P.y,"#ff4c6d",150);
+ else if(type==="beam")spawnBeam(E.x,E.y,P.x,P.y,"#ff536f",100,180);
+ else if(type==="meteorRain"){
+   for(let i=0;i<6;i++){const x=P.x+(Math.random()-.5)*320,y=P.y+(Math.random()-.5)*220;telegraphs.push({x,y,r:42,t:.85,max:.85,damage:170,color:"#ff633d",meteor:true});}
+   msg("🌋 ДЖОГО — МЕТЕОРИТНИЙ ДОЩ!");
+ }
+ else if(type==="waterTornado"){
+   for(let i=0;i<3;i++){const a=Math.atan2(P.y-E.y,P.x-E.x)+(i-1)*.32;projectiles.push({x:E.x,y:E.y,vx:Math.cos(a)*135,vy:Math.sin(a)*135,r:27,color:"#55d9ff",damage:150,label:"WATER TORNADO",life:4.2,trail:[],enemyShot:true,tornado:true,turn:0});}
+   msg("🌊 ДАҐОН — ВОДЯНІ ТОРНАДО!");
+ }
+ else if(type==="soulWave"){effects.push({type:"soulWave",x:E.x,y:E.y,t:.8,max:.8,hit:false,damage:230});msg("👿 МАХІТО — УДАР ДУШІ!");}
+ else if(type==="lightningField"){const n=5;for(let i=0;i<n;i++){const x=P.x+(Math.random()-.5)*420,y=P.y+(Math.random()-.5)*260;telegraphs.push({x,y,r:32,t:.7,max:.7,damage:190,color:"#65d8ff",lightning:true});}msg("⚡ КАСІМО — ПОЛЕ БЛИСКАВОК!");}
+ else if(type==="crossSlash"){for(let i=0;i<2;i++){const x=P.x+(Math.random()-.5)*180,y=P.y+(Math.random()-.5)*140;effects.push({type:"bossCrossSlash",x,y,t:.45,max:.45,hit:false,damage:210});}msg("🩸 СУКУНА — ПЕРЕХРЕСНЕ РОЗСІЧЕННЯ!");}
+ else if(type==="rootTrap"){for(let i=0;i<4;i++){const x=P.x+(Math.random()-.5)*300,y=P.y+(Math.random()-.5)*200;hazards.push({x,y,r:48,t:3.5,max:3.5,color:"#72d36f",damage:70,root:true});}msg("🌳 ХАНАМІ — КОРЕНЕВА ПАСТКА!");}
+ else if(type==="iceStorm"){for(let i=0;i<7;i++){const x=P.x+(Math.random()-.5)*360,y=P.y+(Math.random()-.5)*240;telegraphs.push({x,y,r:30,t:1,max:1,damage:145,color:"#9eeaff",ice:true});}msg("❄️ УРАУМЕ — КРИЖАНА БУРЯ!");}
+ else if(type==="assassinDash"){
+   const a=Math.atan2(P.y-E.y,P.x-E.x);effects.push({type:"bossDash",x:E.x,y:E.y,a,t:.32,max:.32,hit:false,damage:300});
+   E.x=Math.max(50,Math.min(W-50,E.x+Math.cos(a)*170));E.y=Math.max(120,Math.min(H-60,E.y+Math.sin(a)*170));
+   msg("🗡️ ТОДЗІ — АСАСИНСЬКИЙ РИВОК!");
+ }
+ else if(type==="gravityWell"){effects.push({type:"gravityWell",x:P.x,y:P.y,t:2.2,max:2.2,hit:false,damage:180});msg("🧠 КЕНДЗЯКУ — ГРАВІТАЦІЙНА ЯМА!");}
+ else {spawnOrb(E.x,E.y,P.x,P.y,80,"#ff4965",95,150,"ATTACK");projectiles[projectiles.length-1].enemyShot=true;}
+}
+
+function burst(x,y,color,n){
+ for(let i=0;i<n;i++){
+  const a=Math.random()*Math.PI*2,s=30+Math.random()*260;
+  particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:1+Math.random()*4,color,t:.4+Math.random()*.7});
+ }
+}
+
+function msg(t){const m=document.getElementById("message");m.textContent=t;clearTimeout(msg.timer);msg.timer=setTimeout(()=>m.textContent="",1300)}
+
+function updateProjectiles(dt){
+ for(let i=projectiles.length-1;i>=0;i--){
+  const p=projectiles[i];
+  p.life-=dt;
+  if(p.tornado){
+   p.turn+=dt*4.5;
+   const sp=Math.hypot(p.vx,p.vy)||1;
+   const ang=Math.atan2(p.vy,p.vx)+Math.sin(p.turn)*dt*2.2;
+   p.vx=Math.cos(ang)*sp;p.vy=Math.sin(ang)*sp;
+  }
+  p.x+=p.vx*dt;
+  p.y+=p.vy*dt;
+  p.trail.push([p.x,p.y]);
+  if(p.trail.length>12)p.trail.shift();
+
+  // 🔥 ФУГА Сукуни влучає саме у ворога і знімає HP.
+  if(p.fuga && !p.enemyShot){
+   const hitEnemy=Math.hypot(p.x-E.x,p.y-E.y);
+   if(hitEnemy<p.r+E.r){
+    damageEnemy(p.damage);
+    burst(p.x,p.y,"#ff6b20",70);
+    effects.push({type:"fugaImpact",x:p.x,y:p.y,t:.45,max:.45});
+    shake=22;
+    projectiles.splice(i,1);
+    continue;
+   }
+  }
+
+
+  // Ворожі снаряди не можуть завдавати шкоди під час розширення території.
+  if(!domain && p.enemyShot){
+   const d=Math.hypot(p.x-P.x,p.y-P.y);
+   if(d<p.r+P.r){
+    damagePlayer(p.damage);
+    projectiles.splice(i,1);
+    continue;
+   }
+  }
+
+  // ФУГА не летить нескінченно далеко.
+  const travelled=Math.hypot(p.x-(p.startX??p.x),p.y-(p.startY??p.y));
+  if(p.life<=0 || (p.maxDistance && travelled>=p.maxDistance) || p.x<-100 || p.x>W+100 || p.y<50 || p.y>H+100){
+   if(p.fuga)burst(p.x,p.y,"#ff6b20",18);
+   projectiles.splice(i,1);
+  }
+ }
+}
+
+function updateEffects(dt){
+ updateKashimoSpecial(dt);
+ if(copiedTechniqueTimer>0){copiedTechniqueTimer-=dt;if(copiedTechniqueTimer<=0){copiedTechnique=null;msg("📋 КОПІЯ ЗАКІНЧИЛАСЯ")}}
+ for(let i=effects.length-1;i>=0;i--){
+  const e=effects[i];
+  if(e.type==="togeWave"){
+   e.r+=e.speed*dt;
+   const dist=Math.hypot(E.x-e.x,E.y-e.y);
+   if(!e.hit && dist<=e.r+E.r && dist>=Math.max(0,e.r-e.speed*dt-12)){
+    e.hit=true;
+    E.hp=0;
+    burst(E.x,E.y,"#a5f2ff",150);
+    shake=35;
+    msg("🗣️ ПРОКЛЯТЕ СЛОВО — ЗНИЩЕНО ОДНИМ УДАРОМ!");
+   }
+   if(e.r>Math.hypot(W-e.x,H-e.y)+900)e.t=0;
+  }
+  e.t-=dt;
+  if(e.t<=0)effects.splice(i,1)
+ }
+ for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;if(p.t<=0)particles.splice(i,1)}
+ if(P.inv>0)P.inv-=dt;if(E.inv>0)E.inv-=dt;if(P.hitFx>0)P.hitFx-=dt;if(E.hitFx>0)E.hitFx-=dt;if(attackCooldown>0)attackCooldown-=dt;if(dashCooldown>0)dashCooldown-=dt;
+ if(comboTimer>0)comboTimer-=dt;else combo=0;
+ eventTimer-=dt;if(eventTimer<=0){eventTimer=7+Math.random()*5;if(Math.random()<.65)spawnRandomPickup();else spawnHazard();}
+}
+
+function drawArena(){
+ ctx.fillStyle="#05050b";ctx.fillRect(0,0,W,H);
+ const g=ctx.createRadialGradient(W/2,H*.48,20,W/2,H*.48,Math.max(W,H)*.65);g.addColorStop(0,"#28134c");g.addColorStop(.45,"#0c0c1b");g.addColorStop(1,"#020207");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle="#ffffff0c";ctx.lineWidth=1;
+ for(let x=0;x<W;x+=60){ctx.beginPath();ctx.moveTo(x,110);ctx.lineTo(x,H);ctx.stroke()}
+ for(let y=120;y<H;y+=60){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ ctx.strokeStyle="#a870ff33";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(W/2,H*.57,W*.42,H*.31,0,0,Math.PI*2);ctx.stroke();
+}
+
+function drawFighter(o,color,enemySide){
+ ctx.save();
+ ctx.translate(o.x,o.y);
+ const hurt=Math.max(0,Math.min(1,(o.hitFx||0)/.5));
+ const scale=1+(hurt*.10);
+ ctx.scale(scale,scale);
+ ctx.shadowBlur=28;ctx.shadowColor=color;
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,o.r,0,Math.PI*2);ctx.fill();
+ ctx.shadowBlur=0;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(-7,-4,3,0,Math.PI*2);ctx.arc(7,-4,3,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle="#fff";ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(0,0,o.r+8,0,Math.PI*2);ctx.stroke();
+ if(hurt>0){
+   const a=o.hitAngle||0;
+   ctx.globalAlpha=.95;ctx.strokeStyle="#fff";ctx.shadowBlur=22;ctx.shadowColor="#fff";ctx.lineWidth=4;
+   for(let i=0;i<8;i++){
+     const aa=a+(i-3.5)*.34;
+     const r1=o.r+8, r2=r1+18+hurt*24;
+     ctx.beginPath();ctx.moveTo(Math.cos(aa)*r1,Math.sin(aa)*r1);ctx.lineTo(Math.cos(aa)*r2,Math.sin(aa)*r2);ctx.stroke();
+   }
+   ctx.globalAlpha=.9;ctx.fillStyle="#ff3f61";ctx.font="900 13px Arial";ctx.textAlign="center";
+   ctx.fillText(enemySide?"ВЛУЧАННЯ":"УДАР",0,-o.r-22);
+ }
+ ctx.restore();
+}
+
+function draw(){
+ drawArena();
+ if(domain){
+   const prog=domain.t/domain.max;
+   ctx.save();
+   ctx.globalAlpha=.96;
+   if(domain.type==="kashimo"){
+    const t=performance.now()/1000;
+    const gx=W*.5+Math.sin(t*.65)*W*.1, gy=H*.52+Math.cos(t*.8)*H*.07;
+    const g=ctx.createRadialGradient(gx,gy,8,W/2,H*.54,Math.max(W,H)*.8);
+    g.addColorStop(0,"#6f8fff");g.addColorStop(.22,"#2b429d");g.addColorStop(.48,"#c544a7");g.addColorStop(.72,"#24142f");g.addColorStop(1,"#020208");
+    ctx.fillStyle=g;ctx.fillRect(0,90,W,H-90);
+    for(let i=0;i<10;i++){
+      const x=W*.5+Math.sin(t*.5+i*1.4)*W*.36,y=H*.52+Math.cos(t*.7+i)*H*.31;
+      const rg=ctx.createRadialGradient(x,y,0,x,y,150);
+      rg.addColorStop(0,i%2?"#ff70e044":"#63dcff44");rg.addColorStop(1,"#00000000");
+      ctx.fillStyle=rg;ctx.beginPath();ctx.arc(x,y,150,0,Math.PI*2);ctx.fill();
+    }
+   }else if(domain.type==="gojo"){
+    // Безмежна Порожнеча: фон розширення Годжо змінює колір кожну 1 секунду
+    const phase=Math.floor((domain.max-domain.t)/1)%8;
+    const gojoColors=["#020208","#071020","#12051f","#061b1b","#160b02","#170014","#001417","#101400"];
+    ctx.fillStyle=gojoColors[phase];
+    ctx.fillRect(0,90,W,H-90);
+    ctx.globalAlpha=.9;
+    for(let i=0;i<90;i++){
+      const sx=(i*83+37)%W, sy=105+((i*137+19)%(H-110));
+      const tw=1.5+Math.sin(performance.now()/220+i)*.8;
+      ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(sx,sy,Math.max(.5,tw),0,Math.PI*2);ctx.fill();
+    }
+   }else{
+    ctx.fillStyle=domain.owner==="player"?"#130329":"#29030e";ctx.fillRect(0,90,W,H-90);
+   }
+   for(let i=0;i<16;i++){
+    const a=i*Math.PI*2/16+performance.now()/3000;
+    const rr=120+Math.sin(performance.now()/500+i)*35;
+    if(domain.type==="gojo") continue;
+    ctx.strokeStyle=domain.owner==="player"?"#b65cff55":"#ff476055";ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(W/2,H*.53,rr,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(W/2,H*.53);ctx.lineTo(W/2+Math.cos(a)*Math.max(W,H),H*.53+Math.sin(a)*Math.max(W,H));ctx.stroke();
+   }
+   ctx.restore();
+ }
+  pickups.forEach(q=>{
+   ctx.save();ctx.translate(q.x,q.y+Math.sin(q.bob)*5);ctx.shadowBlur=22;
+   const col=q.type==="heal"?"#4dff88":q.type==="energy"?"#5d9dff":"#ffd45c";ctx.shadowColor=col;ctx.fillStyle=col;
+   ctx.beginPath();ctx.arc(0,0,q.r,0,Math.PI*2);ctx.fill();ctx.fillStyle="#080811";ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(q.type==="heal"?"♥":q.type==="energy"?"⚡":"◆",0,1);ctx.restore();
+ });
+ telegraphs.forEach(z=>{
+   ctx.save();ctx.globalAlpha=.18+.15*Math.sin(performance.now()/60);ctx.fillStyle=z.color;ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,Math.PI*2);ctx.fill();
+   ctx.globalAlpha=.9;ctx.strokeStyle=z.color;ctx.lineWidth=4;ctx.setLineDash([10,8]);ctx.beginPath();ctx.arc(z.x,z.y,z.r*(.8+.2*(1-z.t/z.max)),0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#fff";ctx.font="bold 14px Arial";ctx.textAlign="center";ctx.fillText("УХИЛЯЙСЯ!",z.x,z.y+4);ctx.restore();
+ });
+ hazards.forEach(h=>{
+   ctx.save();ctx.globalAlpha=.28;ctx.fillStyle="#ff7a20";ctx.beginPath();ctx.arc(h.x,h.y,h.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.9;ctx.strokeStyle="#ff7a20";ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.x,h.y,h.r,0,Math.PI*2);ctx.stroke();ctx.restore();
+ });
+ purpleShots.forEach(p=>{
+   ctx.save();ctx.lineCap="round";
+   for(let i=1;i<p.trail.length;i++){ctx.globalAlpha=i/p.trail.length*.65;ctx.strokeStyle="#b85cff";ctx.lineWidth=18*(i/p.trail.length);ctx.shadowBlur=30;ctx.shadowColor="#8b2cff";ctx.beginPath();ctx.moveTo(p.trail[i-1][0],p.trail[i-1][1]);ctx.lineTo(p.trail[i][0],p.trail[i][1]);ctx.stroke()}
+   ctx.globalAlpha=1;ctx.shadowBlur=40;ctx.shadowColor="#c04cff";ctx.fillStyle="#c65cff";ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.fillStyle="#f4d7ff";ctx.beginPath();ctx.arc(p.x-9,p.y-8,10,0,Math.PI*2);ctx.fill();ctx.restore();
+ });
+ 
+ summons.forEach(s=>{
+   ctx.save();ctx.translate(s.x,s.y);ctx.shadowBlur=28;ctx.shadowColor=s.color;ctx.fillStyle=s.color;ctx.globalAlpha=.92;ctx.beginPath();ctx.arc(0,0,24,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle="#fff";ctx.font="bold 20px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(s.icon,0,0);ctx.strokeStyle="#fff8";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,34,0,Math.PI*2);ctx.stroke();ctx.restore();
+   ctx.fillStyle="#fff";ctx.font="bold 11px Arial";ctx.textAlign="center";ctx.fillText(s.name,s.x,s.y-38);
+   ctx.fillStyle="#222";ctx.fillRect(s.x-55,s.y-49,110,5);ctx.fillStyle=s.color;ctx.fillRect(s.x-55,s.y-49,110*Math.max(0,s.hp/s.maxhp),5);
+  });
+ projectiles.forEach(p=>{
+   ctx.save();ctx.lineCap="round";
+   for(let i=1;i<p.trail.length;i++){ctx.globalAlpha=i/p.trail.length*.5;ctx.strokeStyle=p.color;ctx.lineWidth=p.r*(i/p.trail.length);ctx.beginPath();ctx.moveTo(p.trail[i-1][0],p.trail[i-1][1]);ctx.lineTo(p.trail[i][0],p.trail[i][1]);ctx.stroke()}
+   ctx.globalAlpha=1;
+   if(p.tornado){
+     ctx.translate(p.x,p.y);ctx.rotate(performance.now()/160);ctx.shadowBlur=35;ctx.shadowColor="#55d9ff";ctx.fillStyle="#55d9ff";ctx.beginPath();ctx.moveTo(0,-34);ctx.bezierCurveTo(30,-15,30,18,0,36);ctx.bezierCurveTo(-30,18,-30,-15,0,-34);ctx.fill();ctx.fillStyle="#d8fbff";ctx.beginPath();ctx.ellipse(0,0,8,27,0,0,Math.PI*2);ctx.fill();
+   }else if(p.fuga){
+     ctx.translate(p.x,p.y);ctx.rotate(p.angle||Math.atan2(p.vy,p.vx));
+     ctx.shadowBlur=42;ctx.shadowColor="#ff5a18";
+     ctx.fillStyle="#ff6b20";ctx.beginPath();ctx.moveTo(34,0);ctx.lineTo(-24,-15);ctx.lineTo(-12,0);ctx.lineTo(-24,15);ctx.closePath();ctx.fill();
+     ctx.fillStyle="#ffd36a";ctx.beginPath();ctx.ellipse(-4,0,19,9,0,0,Math.PI*2);ctx.fill();
+     ctx.strokeStyle="#fff0b0";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-18,-8);ctx.lineTo(-55,-18);ctx.moveTo(-18,8);ctx.lineTo(-55,18);ctx.stroke();
+   }else{
+     ctx.shadowBlur=25;ctx.shadowColor=p.color;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+   }
+   ctx.restore();
+ });
+ effects.forEach(e=>{
+   ctx.save();
+   if(e.type==="beam"){ctx.translate(e.x,e.y);ctx.rotate(e.a);ctx.globalAlpha=e.t/e.max;ctx.shadowBlur=35;ctx.shadowColor=e.color;ctx.fillStyle=e.color;ctx.fillRect(0,-e.width/2,Math.max(W,H),e.width)}
+   if(e.type==="slash"){ctx.globalAlpha=e.t/e.max;ctx.strokeStyle=e.color;ctx.shadowBlur=25;ctx.shadowColor=e.color;ctx.lineWidth=12;ctx.beginPath();ctx.arc(e.x,e.y,70+(1-e.t/e.max)*120,Math.PI*.15,Math.PI*1.05);ctx.stroke()}
+   if(e.type==="infinity"){ctx.globalAlpha=.5+.3*Math.sin(performance.now()/100);ctx.strokeStyle="#77aaff";ctx.shadowBlur=30;ctx.shadowColor="#4b83ff";ctx.lineWidth=5;ctx.beginPath();ctx.arc(e.x,e.y,50+(1-e.t/e.max)*25,0,Math.PI*2);ctx.stroke()}
+   if(e.type==="kashimoBurst"){
+     const k=1-e.t/e.max;
+     ctx.globalAlpha=.25+.75*k;ctx.shadowBlur=45;ctx.shadowColor="#ff70df";
+     for(let q=0;q<10;q++){
+       const a=q*Math.PI*2/10+performance.now()/300;
+       ctx.strokeStyle=q%2?"#62dfff":"#ff70df";ctx.lineWidth=6;
+       ctx.beginPath();ctx.arc(e.x,e.y,24+k*100,a,a+.55).stroke();
+     }
+     if(!e.hit && k>.4){e.hit=true;damageEnemy(e.damage||260);burst(e.x,e.y,"#8fe8ff",55);}
+   }
+   if(e.type==="kashimoBeam"){
+     const k=1-e.t/e.max;
+     ctx.translate(e.x,e.y);ctx.rotate(e.a);ctx.globalAlpha=.92;
+     ctx.shadowBlur=55;ctx.shadowColor="#ff6fe1";ctx.fillStyle="#ff70df";
+     ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(Math.max(W,H)+200,-62-50*k);ctx.lineTo(Math.max(W,H)+200,62+50*k);ctx.lineTo(0,16);ctx.closePath();ctx.fill();
+     ctx.fillStyle="#7be7ff";ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(Math.max(W,H)+200,-16-14*k);ctx.lineTo(Math.max(W,H)+200,16+14*k);ctx.lineTo(0,6);ctx.closePath();ctx.fill();
+     if(!e.hit){e.hit=true;damageEnemy(e.damage||340);burst(E.x,E.y,"#ff70df",85);shake=22;}
+   }
+   if(e.type==="ryuMegaCharge"){
+     const k=1-e.t/e.max;
+     ctx.globalAlpha=.45+.55*k;
+     ctx.translate(e.x,e.y);ctx.rotate(e.a);
+     ctx.shadowBlur=55;ctx.shadowColor="#ff7a1a";
+     ctx.strokeStyle="#ff9b5c";ctx.lineWidth=8;
+     ctx.beginPath();ctx.arc(0,0,30+42*k,0,Math.PI*2);ctx.stroke();
+     ctx.fillStyle="#ffd18a";ctx.beginPath();ctx.arc(0,0,10+18*k,0,Math.PI*2);ctx.fill();
+     ctx.strokeStyle="#fff1cc";ctx.lineWidth=4;
+     ctx.beginPath();ctx.moveTo(-8,-22);ctx.lineTo(8,22);ctx.moveTo(-8,22);ctx.lineTo(8,-22);ctx.stroke();
+   }
+   if(e.type==="ryuMegaBeam"){
+     const k=1-e.t/e.max;
+     ctx.translate(e.x,e.y);ctx.rotate(e.a);
+     ctx.globalAlpha=.94;
+     ctx.shadowBlur=70;ctx.shadowColor="#ff6b18";
+     ctx.fillStyle="#ff8b2b";
+     ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(Math.max(W,H)+260,-95-85*k);ctx.lineTo(Math.max(W,H)+260,95+85*k);ctx.lineTo(0,24);ctx.closePath();ctx.fill();
+     ctx.shadowBlur=25;ctx.fillStyle="#ffd89a";
+     ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(Math.max(W,H)+260,-34-32*k);ctx.lineTo(Math.max(W,H)+260,34+32*k);ctx.lineTo(0,10);ctx.closePath();ctx.fill();
+     ctx.fillStyle="#fff7df";
+     ctx.beginPath();ctx.moveTo(0,-4);ctx.lineTo(Math.max(W,H)+260,-12-12*k);ctx.lineTo(Math.max(W,H)+260,12+12*k);ctx.lineTo(0,4);ctx.closePath();ctx.fill();
+     for(let n=0;n<8;n++){
+       const yy=(n-3.5)*34*(0.65+0.35*k);
+       ctx.globalAlpha=.35;ctx.strokeStyle="#ffd08a";ctx.lineWidth=3;
+       ctx.beginPath();ctx.moveTo(30,yy);ctx.lineTo(Math.max(W,H)+180,yy*0.35);ctx.stroke();
+     }
+     ctx.globalAlpha=1;
+     if(!e.hit){e.hit=true;damageEnemy(e.damage||720);burst(E.x,E.y,"#ff9b5c",120);effects.push({type:"purpleImpact",x:E.x,y:E.y,t:.45,max:.45});shake=32;}
+   }
+   if(e.type==="purpleCharge"){ctx.globalAlpha=e.t/e.max;ctx.strokeStyle="#c45cff";ctx.shadowBlur=45;ctx.shadowColor="#a12cff";ctx.lineWidth=8;ctx.beginPath();ctx.arc(e.x,e.y,42+(1-e.t/e.max)*35,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#e7b7ff";ctx.beginPath();ctx.arc(e.x,e.y,18+(1-e.t/e.max)*12,0,Math.PI*2);ctx.fill()}
+   if(e.type==="purpleFusion"){
+     // 🔵 і 🔴 спочатку кружляють навколо Годжо по спіралі,
+     // а потім різко сходяться в одну точку й утворюють 🟣.
+     const k=Math.max(0,Math.min(1,1-e.t/e.max));
+     const pulse=1+Math.sin(performance.now()/55)*.08;
+     const orbitR=112*(1-k)+4;
+     const spin=k*Math.PI*2.35;
+     const blueA=-Math.PI*.55+spin;
+     const redA=Math.PI*.55-spin;
+
+     const bx=Math.cos(blueA)*orbitR;
+     const by=Math.sin(blueA)*orbitR;
+     const rx=Math.cos(redA)*orbitR;
+     const ry=Math.sin(redA)*orbitR;
+
+     ctx.save();
+     ctx.translate(e.x,e.y);
+
+     // Кругова траєкторія — видно, що енергії реально обертаються.
+     ctx.globalAlpha=.18+.28*(1-k);
+     ctx.strokeStyle="#8dbbff";
+     ctx.lineWidth=3;
+     ctx.setLineDash([10,14]);
+     ctx.beginPath();ctx.arc(0,0,112*(1-k)+12,0,Math.PI*2);ctx.stroke();
+     ctx.setLineDash([]);
+
+     // Світлові сліди Синього.
+     ctx.globalAlpha=.35;
+     ctx.strokeStyle="#3d9dff";
+     ctx.lineWidth=13;
+     ctx.shadowBlur=30;ctx.shadowColor="#3d9dff";
+     ctx.beginPath();
+     ctx.arc(0,0,orbitR+8,blueA-.7,blueA+.7);
+     ctx.stroke();
+
+     // Світлові сліди Червоного.
+     ctx.strokeStyle="#ff315c";
+     ctx.shadowColor="#ff315c";
+     ctx.beginPath();
+     ctx.arc(0,0,orbitR+8,redA-.7,redA+.7);
+     ctx.stroke();
+
+     // 🔵 Синій.
+     ctx.globalAlpha=.98;
+     ctx.shadowBlur=42;ctx.shadowColor="#3d8bff";ctx.fillStyle="#3d9dff";
+     ctx.beginPath();ctx.arc(bx,by,28*pulse,0,Math.PI*2);ctx.fill();
+     ctx.strokeStyle="#bce5ff";ctx.lineWidth=4;
+     ctx.beginPath();ctx.arc(bx,by,41*pulse,0,Math.PI*2);ctx.stroke();
+
+     // 🔴 Червоний.
+     ctx.shadowColor="#ff315c";ctx.fillStyle="#ff315c";
+     ctx.beginPath();ctx.arc(rx,ry,28*pulse,0,Math.PI*2);ctx.fill();
+     ctx.strokeStyle="#ffb0bd";
+     ctx.beginPath();ctx.arc(rx,ry,41*pulse,0,Math.PI*2);ctx.stroke();
+
+     // 🟣 Точка злиття.
+     const mergePulse=(14+44*k)*(1+Math.sin(performance.now()/70)*.09);
+     ctx.globalAlpha=.25+.75*k;
+     ctx.shadowBlur=55;ctx.shadowColor="#c44cff";ctx.fillStyle="#c45cff";
+     ctx.beginPath();ctx.arc(0,0,mergePulse,0,Math.PI*2);ctx.fill();
+
+     if(k>.62){
+       ctx.globalAlpha=(k-.62)/.38;
+       ctx.strokeStyle="#f1c8ff";ctx.lineWidth=5;
+       ctx.shadowBlur=35;ctx.shadowColor="#d06cff";
+       for(let j=0;j<10;j++){
+         const a=j*Math.PI*2/10+performance.now()/900;
+         const r1=30,r2=90+50*(k-.62)/.38;
+         ctx.beginPath();ctx.moveTo(Math.cos(a)*r1,Math.sin(a)*r1);
+         ctx.lineTo(Math.cos(a)*r2,Math.sin(a)*r2);ctx.stroke();
+       }
+     }
+
+     // Фінальний спалах.
+     if(k>.88){
+       ctx.globalAlpha=(k-.88)/.12;
+       ctx.fillStyle="#fff";
+       ctx.shadowBlur=80;ctx.shadowColor="#d46cff";
+       ctx.beginPath();ctx.arc(0,0,28+90*(k-.88)/.12,0,Math.PI*2);ctx.fill();
+     }
+     ctx.restore();
+
+     ctx.globalAlpha=1;
+     ctx.fillStyle="#fff";
+     ctx.font="900 17px Arial";
+     ctx.textAlign="center";
+     ctx.fillText(k>.82?"🔵 + 🔴 = 🟣  ЗЛИТТЯ!":"🔵 СИНІЙ  ↻  +  🔴 ЧЕРВОНИЙ  ↻",e.x,e.y-88);
+   }
+   if(e.type==="purpleImpact"){ctx.globalAlpha=e.t/e.max;ctx.strokeStyle="#d678ff";ctx.shadowBlur=50;ctx.shadowColor="#a22cff";ctx.lineWidth=12;ctx.beginPath();ctx.arc(e.x,e.y,30+(1-e.t/e.max)*130,0,Math.PI*2);ctx.stroke()}
+   if(e.type==="fugaCharge"){ctx.globalAlpha=e.t/e.max;ctx.translate(e.x,e.y);ctx.rotate(e.a);ctx.shadowBlur=40;ctx.shadowColor="#ff5a18";ctx.strokeStyle="#ff8a32";ctx.lineWidth=8;ctx.beginPath();ctx.arc(0,0,45+(1-e.t/e.max)*20,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#ffd36a";ctx.beginPath();ctx.arc(0,0,17,0,Math.PI*2);ctx.fill()}
+   if(e.type==="fugaImpact"){ctx.globalAlpha=e.t/e.max;ctx.strokeStyle="#ff7a18";ctx.shadowBlur=55;ctx.shadowColor="#ff3b00";ctx.lineWidth=10;ctx.beginPath();ctx.arc(e.x,e.y,35+(1-e.t/e.max)*115,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#ffd36a";ctx.beginPath();ctx.arc(e.x,e.y,18+(1-e.t/e.max)*28,0,Math.PI*2);ctx.fill()}
+   if(e.type==="shrineSlash"){ctx.globalAlpha=e.t/e.max;ctx.strokeStyle="#ff315c";ctx.shadowBlur=30;ctx.shadowColor="#ff315c";ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(e.x-65,e.y-35);ctx.lineTo(e.x+65,e.y+35);ctx.stroke();ctx.beginPath();ctx.moveTo(e.x-65,e.y+35);ctx.lineTo(e.x+65,e.y-35);ctx.stroke()}
+   if(e.type==="sukunaShrine"){
+     // Основна Гробниця Зла промальовується після чорного затемнення домену.
+   }
+   if(e.type==="rikaBlast"){
+     const k=1-e.t/e.max,a=Math.atan2(E.y-e.y,E.x-e.x),dist=Math.hypot(E.x-e.x,E.y-e.y)+80;
+     ctx.translate(e.x,e.y);ctx.rotate(a);
+     ctx.globalAlpha=.95;ctx.shadowBlur=45;ctx.shadowColor="#d9f4ff";
+     ctx.fillStyle="#d9f4ff";
+     ctx.beginPath();ctx.moveTo(8,-22);ctx.lineTo(Math.max(80,dist),-55-35*k);ctx.lineTo(Math.max(80,dist),55+35*k);ctx.lineTo(8,22);ctx.closePath();ctx.fill();
+     ctx.globalAlpha=1;ctx.strokeStyle="#fff";ctx.lineWidth=7+8*k;ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(Math.max(90,dist),0);ctx.stroke();
+     ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(0,0,18+10*k,0,Math.PI*2);ctx.fill();
+     if(!e.hit){damageEnemy(180);e.hit=true;burst(E.x,E.y,"#d9f4ff",45);shake=12;}
+   }
+   if(e.type==="yutaDomainBlast"){
+     const k=1-e.t/e.max,a=Math.atan2(E.y-P.y,E.x-P.x),dist=Math.hypot(E.x-P.x,E.y-P.y)+260;
+     ctx.translate(P.x,P.y);ctx.rotate(a);ctx.globalAlpha=.95;ctx.shadowBlur=55;ctx.shadowColor="#d9f4ff";ctx.fillStyle="#d9f4ff";
+     ctx.beginPath();ctx.moveTo(15,-35);ctx.lineTo(Math.max(120,dist),-150-180*k);ctx.lineTo(Math.max(120,dist),150+180*k);ctx.lineTo(15,35);ctx.closePath();ctx.fill();
+     ctx.globalAlpha=.95;ctx.strokeStyle="#fff";ctx.lineWidth=10+18*k;ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(Math.max(140,dist),0);ctx.stroke();
+     if(!e.hit){damageEnemy(520);e.hit=true;burst(E.x,E.y,"#fff",130);shake=30}
+   }
+   if(e.type==="soulWave"){const k=1-e.t/e.max;ctx.globalAlpha=.9;ctx.strokeStyle="#7ef0c8";ctx.shadowBlur=35;ctx.shadowColor="#7ef0c8";ctx.lineWidth=10;ctx.beginPath();ctx.arc(e.x,e.y,40+k*190,0,Math.PI*2);ctx.stroke();if(!e.hit&&k>.65&&Math.hypot(P.x-e.x,P.y-e.y)<230){damagePlayer(e.damage);e.hit=true;shake=18;}}
+   if(e.type==="bossCrossSlash"){const k=1-e.t/e.max;ctx.globalAlpha=.95;ctx.strokeStyle="#ff315c";ctx.shadowBlur=28;ctx.shadowColor="#ff315c";ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(e.x-85*k,e.y-55*k);ctx.lineTo(e.x+85*k,e.y+55*k);ctx.moveTo(e.x-85*k,e.y+55*k);ctx.lineTo(e.x+85*k,e.y-55*k);ctx.stroke();if(!e.hit&&k>.55&&Math.hypot(P.x-e.x,P.y-e.y)<85){damagePlayer(e.damage);e.hit=true;}}
+   if(e.type==="bossDash"){const k=1-e.t/e.max;ctx.globalAlpha=1;ctx.strokeStyle="#fff";ctx.shadowBlur=30;ctx.shadowColor="#d0d0d0";ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.x+Math.cos(e.a)*260*k,e.y+Math.sin(e.a)*260*k);ctx.stroke();if(!e.hit&&k>.45&&Math.hypot(P.x-e.x,P.y-e.y)<70){damagePlayer(e.damage);e.hit=true;}}
+   if(e.type==="gravityWell"){const k=1-e.t/e.max;ctx.globalAlpha=.25+.45*k;ctx.fillStyle="#9b6cff";ctx.shadowBlur=45;ctx.shadowColor="#9b6cff";ctx.beginPath();ctx.arc(e.x,e.y,45+55*k,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.9;ctx.strokeStyle="#d6b8ff";ctx.lineWidth=6;ctx.beginPath();ctx.arc(e.x,e.y,45+55*k,0,Math.PI*2);ctx.stroke();const dx=e.x-P.x,dy=e.y-P.y,l=Math.hypot(dx,dy)||1;if(!domain){P.x+=dx/l*100*dt;P.y+=dy/l*100*dt;}if(!e.hit&&e.t<.8){damagePlayer(e.damage);e.hit=true;}}
+   if(e.type==="domain"){ctx.globalAlpha=.12}
+   ctx.restore();
+ });
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.t);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
+ if(selected==="kashimo" && kashimoAwakened)drawKashimoCinematic();
+ drawFighter(P,player.color,false);drawFighter(E,enemy.color,true);
+ if(awakening){ctx.strokeStyle="#ffd45c";ctx.lineWidth=3;ctx.beginPath();ctx.arc(P.x,P.y,P.r+22+Math.sin(performance.now()/120)*5,0,Math.PI*2);ctx.stroke()}
+ if(P.inv>0){ctx.strokeStyle="#8bc2ff";ctx.lineWidth=4;ctx.beginPath();ctx.arc(P.x,P.y,P.r+15,0,Math.PI*2);ctx.stroke()}
+
+ // 🌑 Під час будь-якого розширення території все навколо стає чорним.
+ // Видно тільки двох бійців. Для Сукуни додатково з'являється Гробниця Зла позаду нього.
+ if(domain){
+   ctx.save();
+   ctx.globalAlpha=.965;
+   ctx.fillStyle="#000";
+   ctx.fillRect(0,0,W,H);
+   ctx.globalAlpha=1;
+
+   // ⚡ Міфічний звір Амбер Касімо: синьо-рожево-чорний градієнт
+   // малюється ПОВЕРХ чорної маски домену, тому його завжди видно.
+   if(domain.type==="kashimo"){
+     const kt=performance.now()/1000;
+     const kgx=W*.5+Math.sin(kt*.65)*W*.12, kgy=H*.52+Math.cos(kt*.75)*H*.08;
+     const kg=ctx.createRadialGradient(kgx,kgy,0,W*.5,H*.52,Math.max(W,H)*.9);
+     kg.addColorStop(0,"#7be8ff");
+     kg.addColorStop(.26,"#2476d8");
+     kg.addColorStop(.5,"#d84bc5");
+     kg.addColorStop(.72,"#3a1647");
+     kg.addColorStop(1,"#02030b");
+     ctx.fillStyle=kg;ctx.fillRect(0,0,W,H);
+     for(let j=0;j<12;j++){
+       const bx=W*.5+Math.sin(kt*.55+j*1.23)*W*.42;
+       const by=H*.52+Math.cos(kt*.7+j*1.7)*H*.34;
+       const rr=110+((j*37)%120);
+       const spot=ctx.createRadialGradient(bx,by,0,bx,by,rr);
+       spot.addColorStop(0,j%2?"#ff72df55":"#63dcff55");
+       spot.addColorStop(1,"rgba(0,0,0,0)");
+       ctx.globalAlpha=.7;ctx.fillStyle=spot;ctx.beginPath();ctx.arc(bx,by,rr,0,Math.PI*2);ctx.fill();
+     }
+     ctx.globalAlpha=.72;
+     for(let j=0;j<24;j++){
+       const x=((j*157+kt*120)%W);
+       const y=95+((j*97)%Math.max(1,H-120));
+       ctx.strokeStyle=j%2?"#71e7ff88":"#ff70df88";ctx.lineWidth=1.5;
+       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+24,y-18);ctx.stroke();
+     }
+     ctx.globalAlpha=1;
+   }
+
+   // ⭐ Безмежна Порожнеча Годжо: кожну секунду змінюється саме ОБʼЄМНИЙ ФОН
+   // з різними багатоколірними градієнтами, а не просто одним кольором.
+   if(domain.type==="gojo"){
+     const bgIndex=Math.floor(performance.now()/1000)%6;
+     const gradX=[.15,.82,.5,.18,.78,.5][bgIndex]*W;
+     const gradY=[.2,.25,.75,.62,.58,.35][bgIndex]*H;
+     const r=Math.max(W,H)*.9;
+     const themes=[
+       ["#05001f","#18004f","#5b1cff","#00c6ff"],
+       ["#00111f","#003d66","#00b7ff","#b9f6ff"],
+       ["#160018","#4a006b","#b21cff","#ff4fd8"],
+       ["#05081a","#102b70","#316dff","#9c5cff"],
+       ["#13051f","#5c164d","#d62c95","#ff8bdc"],
+       ["#020812","#12334f","#267d9f","#7dffff"]
+     ];
+     const t=themes[bgIndex];
+
+     ctx.save();
+     ctx.globalAlpha=.98;
+     const g=ctx.createRadialGradient(gradX,gradY,0,W*.5,H*.5,r);
+     g.addColorStop(0,t[3]);
+     g.addColorStop(.28,t[2]);
+     g.addColorStop(.62,t[1]);
+     g.addColorStop(1,t[0]);
+     ctx.fillStyle=g;
+     ctx.fillRect(0,0,W,H);
+
+     // Додатковий великий діагональний градієнт для глибини.
+     const g2=ctx.createLinearGradient(0,0,W,H);
+     g2.addColorStop(0,"rgba(255,255,255,.10)");
+     g2.addColorStop(.35,"rgba(255,255,255,0)");
+     g2.addColorStop(.7,"rgba(0,0,0,.15)");
+     g2.addColorStop(1,"rgba(0,0,0,.38)");
+     ctx.globalAlpha=.9;
+     ctx.fillStyle=g2;
+     ctx.fillRect(0,0,W,H);
+
+     // Плаваючі світлові плями, щоб фон не виглядав пласким.
+     for(let j=0;j<7;j++){
+       const bx=((j*173+bgIndex*97)%1000)/1000*W;
+       const by=((j*227+bgIndex*131)%1000)/1000*H;
+       const rr=90+((j*47)%140);
+       const spot=ctx.createRadialGradient(bx,by,0,bx,by,rr);
+       spot.addColorStop(0,t[(j+1)%4]+"66");
+       spot.addColorStop(1,"rgba(0,0,0,0)");
+       ctx.globalAlpha=.55;
+       ctx.fillStyle=spot;
+       ctx.beginPath();ctx.arc(bx,by,rr,0,Math.PI*2);ctx.fill();
+     }
+     ctx.restore();
+
+     const phase=Math.floor(performance.now()/1000)%4;
+     const cols=["#ffffff","#9fd8ff","#d7a8ff","#8fffe8"];
+     for(let i=0;i<130;i++){
+       const sx=(i*83+37)%W;
+       const sy=90+((i*137+19)%(H-90));
+       const tw=1.2+Math.sin(performance.now()/180+i*1.7)*.8;
+       ctx.globalAlpha=.45+.45*Math.abs(Math.sin(performance.now()/420+i));
+       ctx.fillStyle=cols[(i+phase)%cols.length];
+       ctx.beginPath();ctx.arc(sx,sy,Math.max(.55,tw),0,Math.PI*2);ctx.fill();
+       if(i%13===0){
+         ctx.globalAlpha=.18;ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1.5;
+         ctx.beginPath();ctx.moveTo(sx-10,sy);ctx.lineTo(sx+10,sy);ctx.moveTo(sx,sy-10);ctx.lineTo(sx,sy+10);ctx.stroke();
+       }
+     }
+     ctx.globalAlpha=1;
+   }
+
+   if(domain.owner==="player" && domain.type==="sukuna"){
+     const sx=P.x, sy=P.y-38, pulse=1+Math.sin(performance.now()/170)*.035;
+     ctx.save();
+     ctx.translate(sx,sy);ctx.scale(pulse,pulse);
+     ctx.shadowBlur=45;ctx.shadowColor="#ff173f";
+     // чорні ворота гробниці
+     ctx.fillStyle="#090909";ctx.strokeStyle="#9f1027";ctx.lineWidth=5;
+     ctx.fillRect(-105,-95,210,150);ctx.strokeRect(-105,-95,210,150);
+     // центральний вхід
+     ctx.fillStyle="#000";ctx.beginPath();ctx.arc(0,-8,48,Math.PI,0);ctx.lineTo(48,45);ctx.lineTo(-48,45);ctx.closePath();ctx.fill();ctx.stroke();
+     // червоні балки
+     ctx.strokeStyle="#ff3154";ctx.lineWidth=9;
+     ctx.beginPath();ctx.moveTo(-125,-102);ctx.lineTo(125,-102);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(-92,-76);ctx.lineTo(92,-76);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(-72,-100);ctx.lineTo(-72,48);ctx.moveTo(72,-100);ctx.lineTo(72,48);ctx.stroke();
+     // символ гробниці
+     ctx.fillStyle="#ff3154";ctx.font="900 38px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("⛩",0,-63);
+     ctx.fillStyle="#ff536f";ctx.font="900 17px Arial";ctx.fillText("ГРОБНИЦЯ ЗЛА",0,75);
+     ctx.restore();
+   }
+
+   // 🌊 Розширення Тоге: величезна хвиля проходить через усю карту.
+   if(domain.owner==="player" && domain.type==="toge"){
+     const wave=effects.find(e=>e.type==="togeWave");
+     if(wave){
+       ctx.save();
+       ctx.globalAlpha=.22;
+       ctx.fillStyle="#a5f2ff";
+       ctx.beginPath();ctx.arc(wave.x,wave.y,wave.r,0,Math.PI*2);ctx.fill();
+       ctx.globalAlpha=.95;
+       ctx.strokeStyle="#d9fbff";ctx.shadowBlur=35;ctx.shadowColor="#5eeaff";ctx.lineWidth=14;
+       ctx.beginPath();ctx.arc(wave.x,wave.y,wave.r,0,Math.PI*2);ctx.stroke();
+       ctx.globalAlpha=.65;ctx.strokeStyle="#62eaff";ctx.lineWidth=5;
+       ctx.beginPath();ctx.arc(wave.x,wave.y,Math.max(0,wave.r-24),0,Math.PI*2);ctx.stroke();
+       ctx.restore();
+     }
+   }
+
+
+   // Знову малюємо тільки бійців поверх чорного домену.
+   drawFighter(P,player.color,false);
+   drawFighter(E,enemy.color,true);
+   ctx.restore();
+ }
+ drawHakariCasino();
+ if(hakariCasino.jackpot && selected==="hakari"){
+  ctx.save();ctx.globalAlpha=.75;ctx.strokeStyle="#39ff88";ctx.shadowBlur=35;ctx.shadowColor="#39ff88";ctx.lineWidth=5;
+  ctx.beginPath();ctx.arc(P.x,P.y,P.r+18+Math.sin(performance.now()/90)*6,0,Math.PI*2);ctx.stroke();ctx.restore();
+ }
+}
+
+function loop(t){
+ if(!running||paused)return;
+ const dt=Math.min(.033,(t-last)/1000);last=t;
+ movePlayer(dt);if(!domain)enemyAI(dt);updateProjectiles(dt);updatePurple(dt);updateSummons(dt);updateTelegraphs(dt);updateEffects(dt);updateHakariCasino(dt);
+ if(domain){domain.t-=dt;
+   if(domain.owner==="player"){
+     const D={
+       gojo:120,yuta:92,sukuna:150,megumi:85,hakari:75,toji:135,yuji:105,nobara:110,maki:125,panda:95,toge:100,nanami:115,todo:105,choso:125,geto:90,kenjaku:115,mahito:105,jogo:140,hanami:80,dagon:105,kashimo:145,uraume:100,higuruma:95,mei:90,miwa:75,ino:90,ryu:155
+     };
+     const dmg=(domain.type==="sukuna"?360:(domain.type==="toge"?0:(D[domain.type]||90)))*dt; E.hp-=dmg; score+=Math.floor(dmg/2);
+     if(domain.type==="yuta" && !summons.some(x=>x.rika))summonRika();
+     if(domain.type==="megumi" && Math.random()<dt*.7 && summons.length<5)summon("Shadow Shikigami","🌑",120,55,3.2,"#725cff");
+     if(domain.type==="hakari"){P.hp=Math.min(P.maxhp,P.hp+35*dt);P.energy=Math.min(P.maxen,P.energy+20*dt);}
+     if(domain.type==="gojo")E.inv=Math.min(E.inv,0);
+     if(domain.type==="sukuna"){
+       if(Math.random()<dt*8)spawnTelegraph(E.x+(Math.random()-.5)*170,E.y+(Math.random()-.5)*120,75,.12,105,"#ff315c");
+       if(Math.random()<dt*1.6)effects.push({type:"shrineSlash",x:E.x+(Math.random()-.5)*120,y:E.y+(Math.random()-.5)*100,t:.25,max:.25,color:"#ff315c"});
+     }
+     if(domain.type==="ryu" && Math.random()<dt*1.8)burst(E.x,E.y,"#ff9b5c",22);
+     if(E.hp<=0)enemyDefeated();
+   } else {damagePlayer(70*dt)}
+   if(domain.t<=0){
+     if(domain.owner==="player" && domain.type==="ryu"){
+       ryuMegaReady=true;
+       msg("💥 РЮ: МЕГА БЛАСТЕР ГОТОВИЙ — НАТИСНИ 4!");
+       updateHUD();
+     }
+     if(domain.owner==="player" && domain.type==="kashimo"){
+       // Режим Міфічного звіра залишається доступним ПІСЛЯ завершення розширення.
+       kashimoSpecial=true;kashimoAwakened=true;
+       buildMoves();updateHUD();
+       msg("⚡ КАСІМО: НОВІ СТИЛІ ДОСТУПНІ!");
+     }
+     domain=null;
+   }
+ }
+ // Енергія постійно відновлюється; розширення доступне лише на 100%.
+ P.energy=Math.min(P.maxen,P.energy+32*dt);E.energy=Math.min(E.maxen,E.energy+24*dt);
+ updateHUD();
+ ctx.save();
+ if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.88;if(shake<.2)shake=0}
+ draw();ctx.restore();
+ requestAnimationFrame(loop);
+}
+function end(win){
+ if(win)enemyDefeated();
+ else{
+  if(!running)return;running=false;
+  document.getElementById("result").style.display="flex";
+  document.getElementById("resultTitle").textContent="💀 ПОРАЗКА";
+  document.getElementById("resultText").textContent=enemy.name+" переміг "+player.name+"!\nОчки: "+score;
+ }
+}                                                                                                                                                                   
+
+</script>
+</body>
+</html>
+MegaMagichnaBitva_levels.html
+HTML

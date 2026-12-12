@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sonic 3D Runner</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#65caff;font-family:Arial;color:white}
+canvas{display:block}
+#hud{position:absolute;top:12px;left:12px;display:none;gap:8px;flex-wrap:wrap;z-index:5}
+.hud-item{background:#073c91dd;border:2px solid white;border-radius:12px;padding:10px 13px;font-weight:bold;font-size:17px}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#002d7b88;z-index:10}
+.panel{width:min(92%,650px);max-height:94vh;overflow:auto;text-align:center;padding:24px;border:4px solid white;border-radius:25px;background:linear-gradient(145deg,#087de0,#063c9b)}
+h1{font-size:clamp(30px,7vw,55px);color:#ffe900;text-shadow:4px 4px #e75a00;margin:5px}
+h2{color:#ffe900}
+p{font-size:17px;line-height:1.5}
+button{border:3px solid white;border-radius:14px;padding:12px 19px;margin:6px;background:#ffbf00;color:#542700;font-size:17px;font-weight:bold;cursor:pointer}
+button:hover{background:#ffe45c}
+.hero-list{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;margin:14px 0}
+.hero-button{background:white;color:#173b7d;min-width:90px}
+.hero-button.selected{background:#ffdf00;border-color:#ff5b00}
+#startButton{font-size:24px;background:#ff3927;color:white;padding:14px 38px}
+#gameOver{display:none}
+#mobileControls{position:absolute;bottom:15px;left:0;right:0;display:none;justify-content:space-between;padding:0 15px;z-index:6;pointer-events:none}
+.mobile-group{display:flex;gap:8px}
+.mobile-button{pointer-events:auto;width:60px;height:60px;border-radius:50%;padding:0;font-size:25px;background:#ffca00dd}
+@media(max-width:800px){#mobileControls{display:flex}}
+</style>
+</head>
+<body>
+
+<div id="hud">
+ <div class="hud-item">💍 Кільця: <span id="ringCount">0</span></div>
+ <div class="hud-item">⭐ Рахунок: <span id="score">0</span></div>
+ <div class="hud-item">🏃 Дистанція: <span id="distance">0</span> м</div>
+</div>
+
+<div class="overlay" id="menu">
+ <div class="panel">
+  <h1>SONIC 3D RUNNER</h1>
+  <h2>ОБЕРИ ГЕРОЯ</h2>
+  <div class="hero-list">
+   <button class="hero-button selected" data-hero="sonic">🔵 Сонік</button>
+   <button class="hero-button" data-hero="tails">🟠 Тейлз</button>
+   <button class="hero-button" data-hero="knuckles">🔴 Наклз</button>
+   <button class="hero-button" data-hero="shadow">⚫ Шедоу</button>
+   <button class="hero-button" data-hero="amy">💗 Емі</button>
+  </div>
+  <p>
+   A / D або ← / → — рухатися між смугами<br>
+   ПРОБІЛ — стрибок<br>
+   F — політ Тейлза
+  </p>
+  <button id="startButton">▶ ПОЧАТИ ГРУ</button>
+ </div>
+</div>
+
+<div class="overlay" id="gameOver">
+ <div class="panel">
+  <h1>ФІНІШ!</h1>
+  <h2>🏁 Твій результат</h2>
+  <p>Дистанція: <b id="finalDistance">0</b> метрів</p>
+  <p>Кільця: <b id="finalRings">0</b></p>
+  <p>Рахунок: <b id="finalScore">0</b></p>
+  <button id="restartButton">🔄 ГРАТИ ЩЕ РАЗ</button>
+  <button id="menuButton">🏠 МЕНЮ</button>
+ </div>
+</div>
+
+<div id="mobileControls">
+ <div class="mobile-group">
+  <button class="mobile-button" id="leftButton">◀</button>
+  <button class="mobile-button" id="rightButton">▶</button>
+ </div>
+ <div class="mobile-group">
+  <button class="mobile-button" id="jumpButton">⬆</button>
+  <button class="mobile-button" id="powerButton">⚡</button>
+ </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+"use strict";
+(()=>{
+try{
+if(!window.THREE)throw new Error("Three.js не завантажився. Перевір інтернет.");
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x65caff);
+scene.fog=new THREE.Fog(0x65caff,45,190);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,400);
+camera.position.set(0,5,11);
+camera.lookAt(0,1,-12);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x63934a,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.5);
+sun.position.set(-10,20,12);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+scene.add(sun);
+
+const mat=color=>new THREE.MeshToonMaterial({color});
+function sphere(parent,color,x,y,z,sx,sy,sz){
+ const o=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),mat(color));
+ o.position.set(x,y,z);o.scale.set(sx,sy,sz);
+ o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;
+}
+function box(parent,color,x,y,z,sx,sy,sz){
+ const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));
+ o.position.set(x,y,z);
+ o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;
+}
+function cone(parent,color,x,y,z,r,h,rz=0){
+ const o=new THREE.Mesh(new THREE.ConeGeometry(r,h,16),mat(color));
+ o.position.set(x,y,z);o.rotation.z=rz;o.castShadow=true;parent.add(o);return o;
+}
+
+// ЗЕМЛЯ ТА ДОРОГА
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(200,300),mat(0x39b94d));
+grass.rotation.x=-Math.PI/2;
+grass.position.set(0,-.15,-115);
+scene.add(grass);
+
+box(scene,0x239bd6,0,-.04,-115,13,.2,300);
+box(scene,0xffd72e,-6.7,.12,-115,.3,.3,300);
+box(scene,0xffd72e,6.7,.12,-115,.3,.3,300);
+
+// Плитки дороги
+const tiles=[];
+for(let i=0;i<40;i++){
+ tiles.push(box(scene,i%2?0x2696d3:0x42b9ec,0,.075,10-i*7,12.5,.03,6.8));
+}
+
+// ХМАРИ
+const clouds=[];
+function createCloud(x,y,z){
+ const g=new THREE.Group();
+ sphere(g,0xffffff,0,0,0,1.5,.65,.7);
+ sphere(g,0xffffff,-1,.15,0,.9,.7,.7);
+ sphere(g,0xffffff,.9,.2,0,1,.8,.7);
+ sphere(g,0xffffff,0,.6,0,.9,.7,.7);
+ g.position.set(x,y,z);scene.add(g);clouds.push(g);
+}
+for(let i=0;i<22;i++){
+ createCloud((Math.random()-.5)*65,9+Math.random()*8,-i*13-20);
+}
+
+// ДЕРЕВА
+const trees=[];
+function createTree(x,z){
+ const g=new THREE.Group();
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,2.5,10),mat(0x8b4b20));
+ trunk.position.y=1.2;trunk.castShadow=true;g.add(trunk);
+ sphere(g,0x20a844,0,2.8,0,1.3,1.5,1.2);
+ sphere(g,0x38c94e,-.65,3,0,.8,.9,.8);
+ sphere(g,0x38c94e,.65,3.2,0,.8,.9,.8);
+ g.position.set(x,0,z);scene.add(g);trees.push(g);
+}
+for(let i=0;i<38;i++){
+ const z=5-i*9;
+ createTree(-10-Math.random()*3,z);
+ createTree(10+Math.random()*3,z);
+}
+
+// ГЕРОЇ
+const heroData={
+ sonic:{color:0x0877ee,shoes:0xe92320},
+ tails:{color:0xff9e27,shoes:0xffffff},
+ knuckles:{color:0xd92727,shoes:0xffffff},
+ shadow:{color:0x24242d,shoes:0xe51b22},
+ amy:{color:0xf56aa5,shoes:0xe92d51}
+};
+
+let selectedHero="sonic";
+let player=new THREE.Group();
+scene.add(player);
+
+function buildCharacter(name){
+ const data=heroData[name];
+ const g=new THREE.Group();
+ const fur=data.color;
+
+ sphere(g,fur,0,1.05,0,.48,.62,.38);
+ sphere(g,0xffd7a1,0,1.05,.34,.29,.39,.09);
+ sphere(g,fur,0,2,0,.65,.65,.55);
+
+ // Обличчя спереду
+ sphere(g,0xffd5a2,0,1.82,.48,.4,.27,.2);
+ sphere(g,0x171717,0,1.91,.68,.09,.07,.08);
+ sphere(g,0xffffff,-.22,2.12,.48,.18,.24,.1);
+ sphere(g,0xffffff,.22,2.12,.48,.18,.24,.1);
+ sphere(g,0x111111,-.19,2.11,.57,.07,.14,.05);
+ sphere(g,0x111111,.19,2.11,.57,.07,.14,.05);
+
+ // Голки на потилиці
+ cone(g,fur,-.42,2.15,-.35,.24,.95,-.8);
+ cone(g,fur,0,2.05,-.52,.27,1.1,0);
+ cone(g,fur,.42,2.15,-.35,.24,.95,.8);
+ cone(g,fur,-.3,1.85,-.43,.22,.75,-.8);
+ cone(g,fur,.3,1.85,-.43,.22,.75,.8);
+
+ cone(g,fur,-.42,2.65,0,.19,.45,.2);
+ cone(g,fur,.42,2.65,0,.19,.45,-.2);
+
+ const leftArm=new THREE.Group();
+ leftArm.position.set(-.52,1.45,0);
+ sphere(leftArm,fur,0,-.25,0,.18,.42,.19);
+ sphere(leftArm,0xffffff,0,-.63,.08,.22,.19,.22);
+ g.add(leftArm);
+
+ const rightArm=new THREE.Group();
+ rightArm.position.set(.52,1.45,0);
+ sphere(rightArm,fur,0,-.25,0,.18,.42,.19);
+ sphere(rightArm,0xffffff,0,-.63,.08,.22,.22);
+ g.add(rightArm);
+
+ const leftLeg=new THREE.Group();
+ leftLeg.position.set(-.23,.55,0);
+ sphere(leftLeg,fur,0,-.17,0,.18,.34,.19);
+ sphere(leftLeg,data.shoes,0,-.4,.15,.34,.17,.43);
+ sphere(leftLeg,0xffffff,0,-.34,.3,.19,.06,.12);
+ g.add(leftLeg);
+
+ const rightLeg=new THREE.Group();
+ rightLeg.position.set(.23,.55,0);
+ sphere(rightLeg,fur,0,-.17,0,.18,.34,.19);
+ sphere(rightLeg,data.shoes,0,-.4,.15,.34,.17,.43);
+ sphere(rightLeg,0xffffff,0,-.34,.3,.19,.06,.12);
+ g.add(rightLeg);
+
+ let tailsPropeller=null;
+ if(name==="tails"){
+  tailsPropeller=new THREE.Group();
+  tailsPropeller.position.set(0,.85,-.65);
+  const a=sphere(tailsPropeller,0xff9e27,-.38,.55,0,.2,.75,.17);
+  a.rotation.z=-.55;
+  const b=sphere(tailsPropeller,0xff9e27,.38,-.55,0,.2,.75,.17);
+  b.rotation.z=-.55;
+  g.add(tailsPropeller);
+ }
+
+ if(name==="knuckles"){
+  cone(g,0xffffff,-.8,.78,.1,.12,.4,1.5);
+  cone(g,0xffffff,.8,.78,.1,.12,.4,-1.5);
+ }
+ if(name==="shadow"){
+  cone(g,0xe51b22,-.42,2.05,-.35,.15,.6,-.8);
+  cone(g,0xe51b22,.42,2.05,-.35,.15,.6,.8);
+ }
+ if(name==="amy")sphere(g,0xffd2e5,0,2.72,0,.35,.15,.3);
+
+ // Обличчя дивиться вперед, у напрямку -Z.
+ // Камера позаду, тому гравець бачить спину.
+ g.rotation.y=Math.PI;
+
+ g.userData={leftArm,rightArm,leftLeg,rightLeg,tailsPropeller};
+ return g;
+}
+
+function changeHero(name){
+ scene.remove(player);
+ selectedHero=name;
+ player=buildCharacter(name);
+ scene.add(player);
+}
+
+// КІЛЬЦЯ
+const rings=[];
+const ringGeometry=new THREE.TorusGeometry(.48,.11,10,24);
+const ringMaterial=mat(0xffd700);
+
+function createRing(x,z){
+ const ring=new THREE.Mesh(ringGeometry,ringMaterial);
+ ring.position.set(x,1.5,z);
+ ring.userData.collected=false;
+ scene.add(ring);rings.push(ring);
+}
+function resetRings(){
+ rings.forEach(r=>scene.remove(r));rings.length=0;
+ for(let i=0;i<50;i++){
+  createRing([-3.5,0,3.5][Math.floor(Math.random()*3)],-25-i*9);
+ }
+}
+
+// ПЕРЕШКОДИ: СПАВН ДАЛЕКО ПОПЕРЕДУ
+const obstacles=[];
+function createObstacle(x,z){
+ const g=new THREE.Group();
+ box(g,0xe84b24,0,.65,0,1.3,1.3,1.1);
+ box(g,0xffd22e,0,1.3,0,1.4,.12,1.2);
+ g.position.set(x,0,z);
+ scene.add(g);
+ obstacles.push(g);
+}
+function resetObstacles(){
+ obstacles.forEach(o=>scene.remove(o));obstacles.length=0;
+ for(let i=0;i<24;i++){
+  createObstacle([-3.5,0,3.5][Math.floor(Math.random()*3)],-45-i*13);
+ }
+}
+
+// СМАРАГД
+const emeraldMaterial=new THREE.MeshStandardMaterial({
+ color:0x00ff55,emissive:0x00aa22,emissiveIntensity:2,
+ metalness:.4,roughness:.2
+});
+const emerald=new THREE.Mesh(new THREE.OctahedronGeometry(.85,0),emeraldMaterial);
+emerald.position.set(0,1.5,-100);
+scene.add(emerald);
+
+let emeraldCollected=false,emeraldFlying=false,emeraldProgress=0,transformed=false;
+
+function resetEmerald(){
+ emeraldCollected=false;emeraldFlying=false;emeraldProgress=0;transformed=false;
+ emerald.visible=true;emerald.scale.setScalar(1);
+ emerald.position.set(0,1.5,-100);
+}
+function collectEmerald(){
+ if(emeraldCollected)return;
+ emeraldCollected=true;emeraldFlying=true;emeraldProgress=0;
+}
+function transformHero(){
+ if(transformed)return;
+ transformed=true;
+ player.traverse(obj=>{
+  if(!obj.isMesh||!obj.material)return;
+  let color=heroData[selectedHero].color;
+  if(selectedHero==="sonic")color=0xffd500;
+  if(selectedHero==="shadow")color=0xdce5ed;
+  obj.material=new THREE.MeshToonMaterial({
+   color,emissive:color,emissiveIntensity:.75
+  });
+ });
+ const glow=new THREE.PointLight(0x55ffbb,5,9);
+ glow.position.set(0,2,0);player.add(glow);
+ player.userData.glow=glow;
+ player.scale.set(1.2,1.2,1.2);
+}
+
+// СТАН ГРИ
+let running=false,victoryAnimation=false,victoryTime=0;
+let lane=1,targetX=0,jumpVelocity=0,isJumping=false;
+let flying=false,flyTime=0;
+let ringsCollected=0,score=0,distance=0,gameSpeed=20,elapsed=0,lastTime=0;
+const lanes=[-3.5,0,3.5];
+const $=id=>document.getElementById(id);
+
+function updateHUD(){
+ $("ringCount").textContent=ringsCollected;
+ $("score").textContent=Math.floor(score);
+ $("distance").textContent=Math.floor(distance);
+}
+
+function startGame(){
+ $("menu").style.display="none";
+ $("gameOver").style.display="none";
+ $("hud").style.display="flex";
+
+ changeHero(selectedHero);
+ lane=1;targetX=0;
+ player.position.set(0,0,0);
+
+ jumpVelocity=0;isJumping=false;
+ flying=false;flyTime=0;
+ victoryAnimation=false;victoryTime=0;
+ ringsCollected=0;score=0;distance=0;
+ gameSpeed=20;elapsed=0;
+
+ resetRings();resetObstacles();resetEmerald();
+ updateHUD();
+ running=true;
+}
+
+function endGame(){
+ if(!running)return;
+ running=false;victoryAnimation=true;victoryTime=0;
+ $("finalDistance").textContent=Math.floor(distance);
+ $("finalRings").textContent=ringsCollected;
+ $("finalScore").textContent=Math.floor(score+ringsCollected*10);
+}
+
+function updateVictory(delta){
+ if(!victoryAnimation)return;
+ victoryTime+=delta;
+ const limbs=player.userData;
+ player.position.y=Math.abs(Math.sin(victoryTime*5))*.7;
+ if(limbs.leftArm){
+  limbs.leftArm.rotation.z=-Math.PI*.8;
+  limbs.rightArm.rotation.z=Math.PI*.8;
+  limbs.leftLeg.rotation.x=Math.sin(victoryTime*8)*.5;
+  limbs.rightLeg.rotation.x=-Math.sin(victoryTime*8)*.5;
+ }
+ if(limbs.tailsPropeller)limbs.tailsPropeller.rotation.z+=delta*8;
+ if(victoryTime>=3){
+  victoryAnimation=false;
+  player.position.y=0;
+  $("gameOver").style.display="flex";
+ }
+}
+
+// КЕРУВАННЯ
+function moveLeft(){if(running){lane=Math.max(0,lane-1);targetX=lanes[lane];}}
+function moveRight(){if(running){lane=Math.min(2,lane+1);targetX=lanes[lane];}}
+function jump(){
+ if(!running||isJumping||flying)return;
+ isJumping=true;jumpVelocity=11;
+}
+function specialPower(){
+ if(!running||selectedHero!=="tails"||flying)return;
+ flying=true;flyTime=2.5;
+}
+
+document.addEventListener("keydown",e=>{
+ if(["ArrowLeft","ArrowRight","ArrowUp","Space"].includes(e.code))e.preventDefault();
+ if(e.repeat)return;
+ if(e.code==="ArrowLeft"||e.code==="KeyA")moveLeft();
+ if(e.code==="ArrowRight"||e.code==="KeyD")moveRight();
+ if(e.code==="Space"||e.code==="ArrowUp")jump();
+ if(e.code==="KeyF")specialPower();
+});
+
+$("leftButton").addEventListener("click",moveLeft);
+$("rightButton").addEventListener("click",moveRight);
+$("jumpButton").addEventListener("click",jump);
+$("powerButton").addEventListener("click",specialPower);
+
+document.querySelectorAll(".hero-button").forEach(button=>{
+ button.addEventListener("click",()=>{
+  document.querySelectorAll(".hero-button").forEach(b=>b.classList.remove("selected"));
+  button.classList.add("selected");
+  selectedHero=button.dataset.hero;
+ });
+});
+
+$("startButton").addEventListener("click",startGame);
+$("restartButton").addEventListener("click",startGame);
+$("menuButton").addEventListener("click",()=>{
+ $("gameOver").style.display="none";
+ $("menu").style.display="flex";
+ $("hud").style.display="none";
+});
+
+// ОНОВЛЕННЯ
+function update(delta){
+ if(!running)return;
+ elapsed+=delta;
+ gameSpeed=Math.min(38,20+elapsed*.35);
+ distance+=gameSpeed*delta;
+ score=distance;
+
+ player.position.x+=(targetX-player.position.x)*Math.min(1,delta*12);
+
+ if(flying&&selectedHero==="tails"){
+  flyTime-=delta;player.position.y=2.5;
+  if(flyTime<=0){flying=false;player.position.y=0;}
+ }else if(isJumping){
+  player.position.y+=jumpVelocity*delta;
+  jumpVelocity-=28*delta;
+  if(player.position.y<=0){
+   player.position.y=0;jumpVelocity=0;isJumping=false;
+  }
+ }
+
+ const limbs=player.userData;
+ const swing=Math.sin(elapsed*15)*.75;
+ if(limbs.leftArm){
+  limbs.leftArm.rotation.x=swing;
+  limbs.rightArm.rotation.x=-swing;
+  limbs.leftLeg.rotation.x=-swing;
+  limbs.rightLeg.rotation.x=swing;
+ }
+ if(limbs.tailsPropeller){
+  if(flying)limbs.tailsPropeller.rotation.z+=delta*25;
+  else limbs.tailsPropeller.rotation.z=0;
+ }
+
+ // КАМЕРА ЗА ГЕРОЄМ
+ camera.position.x+=(player.position.x*.35-camera.position.x)*Math.min(1,delta*3);
+ camera.position.y+=(5+player.position.y*.35-camera.position.y)*Math.min(1,delta*3);
+ camera.lookAt(player.position.x*.25,1.2,-12);
+
+ // Смарагд
+ if(!emeraldCollected){
+  emerald.rotation.y+=delta*2.5;
+  emerald.rotation.x+=delta*1.5;
+  emerald.position.y=1.5+Math.sin(elapsed*3)*.25;
+  emerald.position.z+=gameSpeed*delta;
+  if(Math.abs(emerald.position.z)<1.5&&Math.abs(emerald.position.x-player.position.x)<1.5){
+   collectEmerald();
+  }
+  if(emerald.position.z>20)emerald.position.z=-100;
+ }
+
+ if(emeraldFlying){
+  emeraldProgress+=delta*1.5;
+  const target=new THREE.Vector3(player.position.x,player.position.y+1.5,0);
+  emerald.position.lerp(target,Math.min(1,delta*4));
+  emerald.scale.setScalar(Math.max(.04,1-emeraldProgress));
+  if(emeraldProgress>=1){
+   emeraldFlying=false;emerald.visible=false;transformHero();
+  }
+ }
+
+ // КІЛЬЦЯ: ВОНИ ЇДУТЬ ІЗ ГЛИБИНИ ДО КАМЕРИ
+ for(const ring of rings){
+  ring.position.z+=gameSpeed*delta;
+  ring.rotation.y+=delta*3;
+  if(!ring.userData.collected&&Math.abs(ring.position.z)<1.1&&
+     Math.abs(ring.position.x-player.position.x)<1.1){
+   ring.userData.collected=true;ring.visible=false;ringsCollected++;
+  }
+  if(ring.position.z>14){
+   ring.position.z=-300-Math.random()*50;
+   ring.position.x=lanes[Math.floor(Math.random()*3)];
+   ring.visible=true;ring.userData.collected=false;
+  }
+ }
+
+ // ПЕРЕШКОДИ: З'ЯВЛЯЮТЬСЯ ДАЛЕКО ПОПЕРЕДУ
+ for(const obstacle of obstacles){
+  obstacle.position.z+=gameSpeed*delta;
+
+  if(Math.abs(obstacle.position.z)<1.15&&
+     Math.abs(obstacle.position.x-player.position.x)<1.25&&
+     player.position.y<1.05&&!flying){
+   endGame();return;
+  }
+
+  if(obstacle.position.z>14){
+   obstacle.position.z=-330-Math.random()*90;
+   obstacle.position.x=lanes[Math.floor(Math.random()*3)];
+  }
+ }
+
+ // ДОРОГА, ДЕРЕВА ТА ХМАРИ
+ for(const tile of tiles){
+  tile.position.z+=gameSpeed*delta;
+  if(tile.position.z>15)tile.position.z-=40*7;
+ }
+ for(const cloud of clouds){
+  cloud.position.z+=gameSpeed*delta*.12;
+  if(cloud.position.z>35)cloud.position.z=-230;
+ }
+ for(const tree of trees){
+  tree.position.z+=gameSpeed*delta*.8;
+  if(tree.position.z>25)tree.position.z=-300-Math.random()*30;
+ }
+
+ updateHUD();
+}
+
+// ГОЛОВНИЙ ЦИКЛ
+function animate(time){
+ requestAnimationFrame(animate);
+ const delta=Math.min((time-lastTime)/1000||0,.05);
+ lastTime=time;
+ if(running)update(delta);
+ else updateVictory(delta);
+ renderer.render(scene,camera);
+}
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+});
+
+changeHero("sonic");
+resetRings();resetObstacles();resetEmerald();
+requestAnimationFrame(animate);
+
+}catch(error){
+ console.error(error);
+ alert("Помилка запуску гри: "+(error.message||error));
+}
+})();
+</script>
+</body>
+</html>

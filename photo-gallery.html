@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Моя фотогалерея</title>
+
+    <style>
+        body {
+            background-image: url("https://usagif.com/wp-content/uploads/gify/excited-dancing-banana-usagif.gif");
+            background-size: 200px;
+            background-repeat: no-repeat;
+            background-position: 100% 100%;
+            background-attachment: fixed;
+            background-color: #f5e6ff;
+
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: purple;
+            font-size: 45px;
+        }
+
+        p {
+            font-size: 30px;
+            color: purple;
+
+            background-image: url("https://images.template.net/551106/Gradient-Background-edit-online.webp");
+            background-size: cover;
+
+            padding: 20px;
+            border-radius: 15px;
+        }
+
+        /* Перший блок */
+        .block1 {
+            width: 300px;
+            height: 200px;
+            background-image: url("https://images.unsplash.com/photo-1507525428034-b723cf961d3e");
+            background-size: cover;
+            border: 5px solid purple;
+            margin: 20px auto;
+        }
+
+        /* Другий блок */
+        .block2 {
+            width: 400px;
+            height: 250px;
+            background-image: url("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee");
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            border: 5px solid blue;
+            border-radius: 25px;
+            margin: 20px auto;
+        }
+
+        /* Третій блок */
+        .block3 {
+            width: 350px;
+            height: 220px;
+            background-image: url("https://images.unsplash.com/photo-1497250681960-ef046c08a56e");
+            background-size: cover;
+            border: 5px solid green;
+            box-shadow: 10px 10px 20px gray;
+            margin: 20px auto;
+        }
+
+        /* Зображення */
+        .gallery {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            flex-wrap: wrap;
+            margin-top: 30px;
+        }
+
+        .photo1 {
+            width: 250px;
+            border: 5px solid red;
+            border-radius: 10px;
+        }
+
+        .photo2 {
+            width: 300px;
+            border: 5px solid blue;
+            border-radius: 20px;
+            box-shadow: 5px 5px 15px gray;
+        }
+
+        .photo3 {
+            width: 220px;
+            height: 220px;
+            object-fit: cover;
+            border: 5px solid green;
+            border-radius: 50%;
+            box-shadow: 5px 5px 15px gray;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Моя фотогалерея</h1>
+
+    <p>
+        Ми вивчаємо роботу з зображенннями
+    </p>
+
+    <h2>Мої блоки</h2>
+
+    <div class="block1"></div>
+
+    <div class="block2"></div>
+
+    <div class="block3"></div>
+
+    <h2>Моя галерея</h2>
+
+    <div class="gallery">
+
+        <img class="photo1"
+             src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e"
+             alt="Море"
+             title="Красиве море">
+
+        <img class="photo2"
+             src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee"
+             alt="Природа"
+             title="Красива природа">
+
+        <img class="photo3"
+             src="https://images.unsplash.com/photo-1497250681960-ef046c08a56e"
+             alt="Рослина"
+             title="Зелена рослина">
+
+    </div>
+
+</body>
+</html>

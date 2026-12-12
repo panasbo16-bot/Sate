@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Перший сайт Богдана</title>
+<style>body{
+    background-color: azure;
+}
+header{
+    background-color: aquamarine;
+    height: 200px;
+    text-align: center;
+}
+nav,aside{
+    width: 20%;
+    background-color: white;
+    float: left;
+}
+main{
+    width: 60%;
+    background-color: aqua;
+    float: left;
+}
+h2,h3{
+    text-align: center;
+}
+footer{
+    background-color: rgb(202, 221, 238);
+   
+    clear: both;
+}
+p{
+    margin: 10px;
+    text-align: justify;
+    border: dashed blue 1px;
+    font-size: 24px;
+}
+.bgvideo{
+	width: 100%;
+	height: 100%;
+	position: relative;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+.bgvideo video{
+	width: 100%;
+	height: 100%;
+	position: absolute;
+	top: 0;
+	left: 0;
+	object-fit: cover;
+	z-index: 1;
+}
+h1{
+	z-index: 2;
+	color: white;
+  font-size: 7vw;
+    font-family: cursive;
+  font-weight: 700;
+}
+
+/* CSS */
+.button-29 {
+  align-items: center;
+  appearance: none;
+  background-image: radial-gradient(100% 100% at 100% 0, #5adaff 0, #5468ff 100%);
+  border: 0;
+  border-radius: 6px;
+  box-shadow: rgba(45, 35, 66, .4) 0 2px 4px,rgba(45, 35, 66, .3) 0 7px 13px -3px,rgba(58, 65, 111, .5) 0 -3px 0 inset;
+  box-sizing: border-box;
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  font-family: "JetBrains Mono",monospace;
+  height: 48px;
+  justify-content: center;
+  line-height: 1;
+  list-style: none;
+  overflow: hidden;
+  padding-left: 16px;
+  padding-right: 16px;
+  position: relative;
+  text-align: left;
+  text-decoration: none;
+  transition: box-shadow .15s,transform .15s;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  white-space: nowrap;
+  will-change: box-shadow,transform;
+  font-size: 18px;
+  width: 95%;
+  margin: 10px;
+}
+
+.button-29:focus {
+  box-shadow: #3c4fe0 0 0 0 1.5px inset, rgba(45, 35, 66, .4) 0 2px 4px, rgba(45, 35, 66, .3) 0 7px 13px -3px, #3c4fe0 0 -3px 0 inset;
+}
+
+.button-29:hover {
+  box-shadow: rgba(45, 35, 66, .4) 0 4px 8px, rgba(45, 35, 66, .3) 0 7px 13px -3px, #3c4fe0 0 -3px 0 inset;
+  transform: translateY(-2px);
+}
+
+.button-29:active {
+  box-shadow: #3c4fe0 0 3px 7px inset;
+  transform: translateY(2px);
+}
+/*mc*/
+.mc{
+	width: 30%;
+	display: inline-block;
+	padding: 20px;
+}
+.mc iframe{
+	float: right;
+}
+@media only screen and (max-width:800px){
+  nav,main,aside,.mc{
+    width: 100%;
+  }
+}
+/*smb*/
+.fa {
+  padding: 20px;
+  font-size: 30px;
+  width: 30px;
+  text-align: center;
+  text-decoration: none;
+  margin: 5px 2px;
+  border-radius: 50%;
+}
+
+.fa:hover {
+    opacity: 0.7;
+}
+
+.fa-facebook {
+  background: #3B5998;
+  color: white;
+}
+
+.fa-twitter {
+  background: #55ACEE;
+  color: white;
+}
+
+.fa-google {
+  background: #dd4b39;
+  color: white;
+}
+
+.fa-linkedin {
+  background: #007bb5;
+  color: white;
+}
+
+.fa-youtube {
+  background: #bb0000;
+  color: white;
+}
+
+.fa-instagram {
+  background: #125688;
+  color: white;
+}
+
+.fa-pinterest {
+  background: #cb2027;
+  color: white;
+}
+
+.fa-snapchat-ghost {
+  background: #fffc00;
+  color: white;
+  text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black;
+}
+
+.fa-skype {
+  background: #00aff0;
+  color: white;
+}
+
+.fa-android {
+  background: #a4c639;
+  color: white;
+}
+
+.fa-dribbble {
+  background: #ea4c89;
+  color: white;
+}
+
+.fa-vimeo {
+  background: #45bbff;
+  color: white;
+}
+
+.fa-tumblr {
+  background: #2c4762;
+  color: white;
+}
+
+.fa-vine {
+  background: #00b489;
+  color: white;
+}
+
+.fa-foursquare {
+  background: #45bbff;
+  color: white;
+}
+
+.fa-stumbleupon {
+  background: #eb4924;
+  color: white;
+}
+
+.fa-flickr {
+  background: #f40083;
+  color: white;
+}
+
+.fa-yahoo {
+  background: #430297;
+  color: white;
+}
+
+.fa-soundcloud {
+  background: #ff5500;
+  color: white;
+}
+
+.fa-reddit {
+  background: #ff5700;
+  color: white;
+}
+
+.fa-rss {
+  background: #ff6600;
+  color: white;
+}
+/* ФУТЕР — нижня частина сайту */
+.footer-row {
+    display: flex;       /* Три блоки в один ряд */
+    flex-wrap: wrap;     /* На вузькому екрані блоки переносяться */
+}
+
+.footer-block {
+    flex: 1 1 220px;     /* Блоки однакові, але можуть звужуватися */
+    background-color: #66a9ec;
+    padding: 20px;
+    border-radius: 12px;
+    margin: 10px;
+}
+
+.footer-block p {
+    border: none;        /* Прибираємо рамки звичайних абзаців */
+    font-size: 18px;
+    text-align: left;
+    margin: 12px 0;
+}
+
+.footer-block a {
+    color: white;
+}
+
+/* Адаптивна навігація та блок робіт */
+nav .button-29, aside .button-29 {
+  display: flex;
+  width: calc(100% - 20px);
+  min-height: 48px;
+  height: auto;
+  padding: 12px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
+  font-size: clamp(14px, 1.2vw, 18px);
+}
+main audio, main video, main iframe { max-width: 100%; }
+.back-top { display: block; text-align: center; padding: 12px; color: #143e79; }
+@media (max-width: 800px) {
+  nav .button-29, aside .button-29 { font-size: 16px; }
+}
+
+/* Налаштування для сайту Богдана */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, sans-serif; }
+header { display: flex; align-items: center; justify-content: center; background: rgb(212, 61, 61); min-height: 200px; height: auto; padding: 20px; }
+h1 { margin: 0; font-size: clamp(32px, 7vw, 90px); }
+nav, main, aside { padding: 10px; }
+main { min-height: 500px; }
+main p { padding: 10px; font-size: clamp(16px, 2vw, 24px); }
+main iframe { display: block; border: 0; }
+footer { padding: 16px; }
+.footer-block p { color: #142b40; }
+.footer-block a { color: #142b40; }
+.button-29:focus-visible, .back-top:focus-visible { outline: 3px solid #142b40; outline-offset: 3px; }
+@media (max-width: 800px) { nav, main, aside { float: none; width: 100%; } }
+</style>
+</head>
+<body id="top">
+<header>
+<h1>Перший сайт Богдана</h1>
+</header>
+<nav>
+<h2>Навігація</h2>
+<a class="button-29" href="#about">Про мене</a>
+<a class="button-29" href="#love">Що я люблю</a>
+<a class="button-29" href="#study">Що я вивчаю</a>
+<a class="button-29" href="#video">Моє улюблене відео</a>
+<a class="button-29" href="#music">Моя улюблена пісня</a>
+<a class="button-29" href="#works">Мої роботи</a><a class="button-29" href="#contacts">Мої контакти</a></nav>
+<main>
+<section id="about">
+<h2>Про мене</h2>
+<p>
+                Привіт! Мене звати Богдан. Це мій перший сайт.
+                Тут я розповім про себе, свої захоплення та навчання.
+            </p>
+</section>
+<section id="love">
+<h3>Що я люблю</h3>
+<p>
+                Я люблю комп'ютери, технології та створення
+                цікавих проєктів.
+            </p>
+<p>
+                Мені подобається створювати сайти, грати в ігри
+                та дізнаватися щось нове.
+            </p>
+<p>
+                Також я люблю музику, відео та творчість.
+            </p>
+</section>
+<section id="video">
+<h3>Моє улюблене відео</h3>
+<iframe allowfullscreen="" height="350" src="https://www.youtube.com/embed/1VCQDoYop64" title="Державний Гімн України" width="100%">
+</iframe>
+</section><section id="study">
+<h3>Що я вивчаю</h3>
+<iframe height="400" src="https://uk.wikipedia.org/wiki/HTML" title="Інформація про HTML" width="100%">
+</iframe>
+</section>
+
+<section id="music">
+<h3>Моя улюблена пісня</h3>
+<p>Аудіофайл пісні «Ой у лузі червона калина» відсутній у вихідному архіві.</p>
+</section>
+</main>
+<aside aria-label="Мої роботи" id="works">
+<h2>Мої роботи</h2>
+<h3>Навчальні роботи</h3>
+<a class="button-29" href="gradient.html" rel="noopener" target="_blank">Градієнти</a>
+<a class="button-29" href="image.html" rel="noopener" target="_blank">Робота із зображеннями</a>
+<a class="button-29" href="photo-gallery.html" rel="noopener" target="_blank">Фотогалерея</a>
+<a class="button-29" href="%D0%B3%D0%B5%D0%BE%D0%BC%D0%B5%D1%82%D1%80%D0%B8%D1%87%D0%BD%D1%96%D1%84%D1%96%D0%B3%D1%83%D1%80%D0%B8.html" rel="noopener" target="_blank">Геометричні фігури — тег MAP</a>
+<a class="button-29" href="%D0%B2%D0%B5%D0%BA%D1%96%D0%BF%D0%B5%D0%B4%D1%96%D1%8F.html" rel="noopener" target="_blank">Вікіпедія — вправа</a>
+<a class="button-29" href="Wikipedia.html" rel="noopener" target="_blank">Історія комп’ютерних ігор</a>
+<a class="button-29" href="Wikipedia1.html" rel="noopener" target="_blank">Історія комп’ютерних ігор — версія 2</a>
+<h3>Ігри</h3>
+<a class="button-29" href="Game%27s.html/DUO_SPACE_2P.html" rel="noopener" target="_blank">DUO SPACE</a>
+<a class="button-29" href="Game%27s.html/Game.html" rel="noopener" target="_blank">Battle Arena</a>
+<a class="button-29" href="Game%27s.html/Game2.html" rel="noopener" target="_blank">DUO ROAD</a>
+<a class="button-29" href="Game%27s.html/Game3.html" rel="noopener" target="_blank">The Lost Island 3D</a>
+<a class="button-29" href="Game%27s.html/iry6r.html" rel="noopener" target="_blank">Neon Twin Sync</a>
+<a class="button-29" href="Game%27s.html/jfgrjgfqe.html" rel="noopener" target="_blank">Захоплення території</a>
+<a class="button-29" href="Game%27s.html/MagicBattle_Final.html" rel="noopener" target="_blank">Магічна битва — фінальна версія</a>
+<a class="button-29" href="Game%27s.html/Mario.html" rel="noopener" target="_blank">Магічна битва — Mario.html</a>
+<a class="button-29" href="Game%27s.html/Mario2_Lucky_Blocks..html" rel="noopener" target="_blank">Sonic 3D Runner</a>
+<a class="button-29" href="Game%27s.html/%D0%BF%D0%B0%D1%81%D1%81%D0%BC.html" rel="noopener" target="_blank">Гра зі збиранням їжі</a>
+</aside>
+<footer id="contacts">
+<h2>Мої контакти</h2>
+
+<div class="footer-row"><section class="footer-block"><h3>Зв’язок зі мною</h3><p>Контактні дані ще не додано.</p></section><section class="footer-block"><h3>Дякую за увагу</h3><p>Дякую, що відвідали мій сайт!</p></section></div><a class="back-top" href="#top">Нагору ↑</a></footer>
+</body>
+</html>

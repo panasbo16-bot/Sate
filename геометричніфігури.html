@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Робота з тегом MAP</title>
+
+<style>
+body {
+    font-family: Arial;
+    text-align: center;
+    background: #f4f4f4;
+}
+
+h1 {
+    color: #222;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+.hexagon {
+    width: 546px;
+    max-width: 100%;
+    height: 180px;
+    margin: 10px auto;
+}
+
+.hexagon svg {
+    width: 100%;
+    height: 100%;
+}
+
+#result {
+    font-size: 22px;
+    font-weight: bold;
+    margin: 20px;
+    color: #333;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Ми вивчаємо роботу з тегом MAP</h1>
+
+<h2>Геометричні фігури</h2>
+
+<!-- Оригінальне зображення з твого сайту -->
+<img
+src="https://bogdankoliadnitskiy.github.io/example/img/figures.png"
+alt="Геометричні фігури"
+usemap="#figures"
+width="546"
+height="434"
+>
+
+<!-- Карта клікабельних зон -->
+<map name="figures">
+
+<!-- П'ятикутник -->
+<area shape="poly"
+coords="118,52,190,112,163,205,73,205,47,112"
+href="#"
+alt="П'ятикутник"
+onclick="showFigure('П’ятикутник'); return false;">
+
+<!-- Квадрат -->
+<area shape="rect"
+coords="209,52,348,205"
+href="#"
+alt="Квадрат"
+onclick="showFigure('Квадрат'); return false;">
+
+<!-- Коло -->
+<area shape="circle"
+coords="435,128,70"
+href="#"
+alt="Коло"
+onclick="showFigure('Коло'); return false;">
+
+<!-- Ромб -->
+<area shape="poly"
+coords="105,263,161,339,105,414,51,339"
+href="#"
+alt="Ромб"
+onclick="showFigure('Ромб'); return false;">
+
+<!-- Трикутник -->
+<area shape="poly"
+coords="221,263,290,414,153,414"
+href="#"
+alt="Трикутник"
+onclick="showFigure('Трикутник'); return false;">
+
+<!-- Прямокутник -->
+<area shape="rect"
+coords="302,263,510,414"
+href="#"
+alt="Прямокутник"
+onclick="showFigure('Прямокутник'); return false;">
+
+</map>
+
+<h2>Додаткова фігура</h2>
+
+<!-- Шестикутник -->
+<div class="hexagon">
+<svg viewBox="0 0 300 180">
+<polygon
+points="100,10 200,10 270,90 200,170 100,170 30,90"
+fill="cyan"
+stroke="black"
+stroke-width="4"
+onclick="showFigure('Шестикутник')"
+style="cursor:pointer"
+/>
+</svg>
+</div>
+
+<div id="result">
+Натисни на будь-яку фігуру!
+</div>
+
+<script>
+function showFigure(name) {
+    document.getElementById("result").innerHTML =
+        "Ти вибрав фігуру: " + name;
+}
+</script>
+
+<h2>Карта України</h2>
+
+<img
+src="https://bogdankoliadnitskiy.github.io/example/img/uka.png"
+alt="Карта України"
+width="350"
+usemap="#ukraine"
+>
+
+<map name="ukraine">
+<area shape="default"
+href="#"
+alt="Україна"
+onclick="showFigure('Україна'); return false;">
+</map>
+
+</body>
+</html>

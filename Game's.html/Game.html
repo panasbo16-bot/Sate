@@ -1,0 +1,2564 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Battle Arena — 2 Players</title>
+
+<style>
+*{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+}
+
+body{
+    background:#10131f;
+    color:white;
+    font-family:Arial,sans-serif;
+    overflow:hidden;
+}
+
+#game{
+    position:relative;
+    width:100vw;
+    height:100vh;
+    overflow:hidden;
+    background:
+        radial-gradient(circle at 50% 20%,#29345c 0%,#151a31 45%,#090b13 100%);
+}
+
+canvas{
+    display:block;
+    width:100%;
+    height:100%;
+}
+
+#menu{
+    position:absolute;
+    inset:0;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    background:rgba(5,7,15,.88);
+    z-index:20;
+}
+
+.panel{
+    width:min(650px,90vw);
+    padding:35px;
+    border-radius:25px;
+    background:linear-gradient(145deg,#20294b,#11162b);
+    border:2px solid #5669a8;
+    box-shadow:0 20px 70px rgba(0,0,0,.7);
+    text-align:center;
+}
+
+h1{
+    font-size:48px;
+    margin-bottom:10px;
+    text-shadow:0 0 20px #6c8cff;
+}
+
+.subtitle{
+    color:#aeb9e7;
+    margin-bottom:28px;
+}
+
+.controls{
+    display:flex;
+    gap:20px;
+    justify-content:center;
+    flex-wrap:wrap;
+    margin-bottom:30px;
+}
+
+.controlBox{
+    width:250px;
+    padding:20px;
+    border-radius:18px;
+    background:#0d1225;
+}
+
+.blue{
+    border:2px solid #28a9ff;
+}
+
+.red{
+    border:2px solid #ff456a;
+}
+
+.controlBox h2{
+    margin-bottom:12px;
+}
+
+.controlBox p{
+    line-height:1.8;
+    color:#cbd3f5;
+}
+
+button{
+    border:0;
+    border-radius:14px;
+    padding:15px 40px;
+    font-size:20px;
+    font-weight:bold;
+    cursor:pointer;
+    color:white;
+    background:linear-gradient(135deg,#526cff,#8b4dff);
+    box-shadow:0 8px 25px rgba(80,90,255,.35);
+}
+
+button:hover{
+    transform:scale(1.04);
+}
+
+#hud{
+    position:absolute;
+    left:0;
+    top:0;
+    width:100%;
+    padding:18px;
+    display:flex;
+    justify-content:space-between;
+    pointer-events:none;
+    z-index:5;
+}
+
+.playerHud{
+    width:290px;
+}
+
+.name{
+    font-size:20px;
+    font-weight:bold;
+    margin-bottom:6px;
+}
+
+.bar{
+    height:22px;
+    border-radius:20px;
+    background:#24283a;
+    overflow:hidden;
+    border:2px solid #59617c;
+}
+
+.hp{
+    height:100%;
+    width:100%;
+    transition:.15s;
+}
+
+.hp1{
+    background:linear-gradient(90deg,#00bfff,#426cff);
+}
+
+.hp2{
+    background:linear-gradient(90deg,#ff315c,#ff7c45);
+}
+
+.stats{
+    margin-top:7px;
+    color:#dce2ff;
+    font-size:14px;
+}
+
+#centerInfo{
+    position:absolute;
+    top:20px;
+    left:50%;
+    transform:translateX(-50%);
+    text-align:center;
+    z-index:6;
+    pointer-events:none;
+}
+
+#bossBar{
+    display:none;
+    width:420px;
+    max-width:70vw;
+}
+
+#bossText{
+    margin-bottom:5px;
+    font-weight:bold;
+    color:#ffdb64;
+}
+
+#message{
+    position:absolute;
+    left:50%;
+    bottom:50px;
+    transform:translateX(-50%);
+    padding:14px 28px;
+    border-radius:20px;
+    background:rgba(0,0,0,.65);
+    font-size:22px;
+    font-weight:bold;
+    opacity:0;
+    transition:.25s;
+    z-index:10;
+    pointer-events:none;
+}
+
+#mobileHint{
+    position:absolute;
+    bottom:10px;
+    left:50%;
+    transform:translateX(-50%);
+    color:#7f88a8;
+    font-size:12px;
+    z-index:4;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+
+<canvas id="canvas"></canvas>
+
+<div id="menu">
+    <div class="panel">
+        <h1>⚔️ BATTLE ARENA</h1>
+        <div class="subtitle">
+            Велика битва для двох гравців
+        </div>
+
+        <div class="controls">
+
+            <div class="controlBox blue">
+                <h2>🔵 Гравець 1</h2>
+                <p>
+                    W — стрибок<br>
+                    A / D — рух<br>
+                    F — атака
+                </p>
+            </div>
+
+            <div class="controlBox red">
+                <h2>🔴 Гравець 2</h2>
+                <p>
+                    ↑ — стрибок<br>
+                    ← / → — рух<br>
+                    L — атака
+                </p>
+            </div>
+
+        </div>
+
+        <button id="startButton">ПОЧАТИ БИТВУ</button>
+    </div>
+</div>
+
+<div id="hud">
+
+    <div class="playerHud">
+        <div class="name">🔵 Гравець 1</div>
+
+        <div class="bar">
+            <div id="hp1" class="hp hp1"></div>
+        </div>
+
+        <div id="stats1" class="stats">
+            ❤️ 100 | 🪙 0 | ⚔️ 0
+        </div>
+    </div>
+
+    <div class="playerHud">
+        <div class="name" style="text-align:right">
+            🔴 Гравець 2
+        </div>
+
+        <div class="bar">
+            <div id="hp2" class="hp hp2"></div>
+        </div>
+
+        <div id="stats2" class="stats" style="text-align:right">
+            ❤️ 100 | 🪙 0 | ⚔️ 0
+        </div>
+    </div>
+
+</div>
+
+<div id="centerInfo">
+
+    <div id="bossBar">
+
+        <div id="bossText">
+            👹 BOSS
+        </div>
+
+        <div class="bar">
+            <div
+                id="bossHp"
+                class="hp"
+                style="background:linear-gradient(90deg,#ff1744,#ff9800)"
+            ></div>
+        </div>
+
+    </div>
+
+</div>
+
+<div id="message"></div>
+
+<div id="mobileHint">
+    Гра розрахована на двох на одній клавіатурі
+</div>
+
+</div>
+
+<script>
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let W = 0;
+let H = 0;
+
+function resize(){
+
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+
+}
+
+window.addEventListener("resize",resize);
+resize();
+
+
+// ======================================================
+// КЛАВІАТУРА
+// ======================================================
+
+const keys = {};
+
+window.addEventListener("keydown",e=>{
+
+    keys[e.code] = true;
+
+    if(
+        [
+            "ArrowUp",
+            "ArrowDown",
+            "ArrowLeft",
+            "ArrowRight",
+            "Space"
+        ].includes(e.code)
+    ){
+        e.preventDefault();
+    }
+
+});
+
+window.addEventListener("keyup",e=>{
+
+    keys[e.code] = false;
+
+});
+
+
+// ======================================================
+// СТАН ГРИ
+// ======================================================
+
+let gameStarted = false;
+let gameOver = false;
+let victory = false;
+
+let score1 = 0;
+let score2 = 0;
+
+let coins1 = 0;
+let coins2 = 0;
+
+let attacks1 = 0;
+let attacks2 = 0;
+
+let particles = [];
+let projectiles = [];
+let enemies = [];
+let coins = [];
+let powerups = [];
+
+let cameraX = 0;
+
+let worldWidth = 5000;
+
+let shake = 0;
+
+
+// ======================================================
+// ГРАВЦІ
+// ======================================================
+
+const player1 = {
+    x:500,
+    y:300,
+    w:42,
+    h:62,
+
+    vx:0,
+    vy:0,
+
+    speed:5,
+    jump:14,
+
+    hp:100,
+    maxHp:100,
+
+    color:"#28a9ff",
+
+    onGround:false,
+
+    facing:1,
+
+    attackCooldown:0,
+    attackTimer:0,
+
+    invincible:0,
+
+    coins:0,
+    attacks:0
+};
+
+
+const player2 = {
+    x:650,
+    y:300,
+    w:42,
+    h:62,
+
+    vx:0,
+    vy:0,
+
+    speed:5,
+    jump:14,
+
+    hp:100,
+    maxHp:100,
+
+    color:"#ff456a",
+
+    onGround:false,
+
+    facing:-1,
+
+    attackCooldown:0,
+    attackTimer:0,
+
+    invincible:0,
+
+    coins:0,
+    attacks:0
+};
+
+
+// ======================================================
+// ПЛАТФОРМИ
+// ======================================================
+
+const platforms = [
+
+    {x:0,y:650,w:1200,h:100},
+    {x:1250,y:650,w:900,h:100},
+    {x:2200,y:650,w:1100,h:100},
+    {x:3350,y:650,w:1650,h:100},
+
+    {x:250,y:500,w:280,h:25},
+    {x:700,y:420,w:280,h:25},
+    {x:1100,y:520,w:220,h:25},
+
+    {x:1450,y:480,w:280,h:25},
+    {x:1850,y:380,w:260,h:25},
+
+    {x:2350,y:480,w:300,h:25},
+    {x:2800,y:390,w:260,h:25},
+    {x:3150,y:500,w:250,h:25},
+
+    {x:3600,y:450,w:300,h:25},
+    {x:4100,y:360,w:280,h:25},
+    {x:4550,y:480,w:280,h:25}
+];
+
+
+// ======================================================
+// МОНЕТИ
+// ======================================================
+
+function createCoins(){
+
+    coins = [];
+
+    const positions = [
+
+        [330,450],
+        [400,450],
+        [470,450],
+
+        [780,370],
+        [850,370],
+        [920,370],
+
+        [1500,430],
+        [1570,430],
+        [1640,430],
+
+        [1900,330],
+        [1970,330],
+
+        [2420,430],
+        [2490,430],
+        [2560,430],
+
+        [2860,340],
+        [2930,340],
+
+        [3650,400],
+        [3720,400],
+
+        [4150,310],
+        [4220,310],
+
+        [4610,430],
+        [4680,430]
+    ];
+
+    for(const p of positions){
+
+        coins.push({
+            x:p[0],
+            y:p[1],
+            r:10,
+            taken:false,
+            phase:Math.random()*Math.PI*2
+        });
+
+    }
+
+}
+
+createCoins();
+
+
+// ======================================================
+// POWERUPS
+// ======================================================
+
+function createPowerups(){
+
+    powerups = [
+
+        {
+            x:600,
+            y:600,
+            type:"speed",
+            taken:false
+        },
+
+        {
+            x:1350,
+            y:600,
+            type:"heal",
+            taken:false
+        },
+
+        {
+            x:2100,
+            y:600,
+            type:"power",
+            taken:false
+        },
+
+        {
+            x:3300,
+            y:600,
+            type:"heal",
+            taken:false
+        },
+
+        {
+            x:4450,
+            y:600,
+            type:"power",
+            taken:false
+        }
+
+    ];
+
+}
+
+createPowerups();
+
+
+// ======================================================
+// ВОРОГИ
+// ======================================================
+
+function createEnemies(){
+
+    enemies = [];
+
+    const positions = [
+
+        [1000,590],
+        [1700,590],
+        [2700,590],
+        [3500,590],
+        [3950,590],
+        [4700,590]
+
+    ];
+
+    positions.forEach((p,i)=>{
+
+        enemies.push({
+
+            x:p[0],
+            y:p[1],
+
+            w:45,
+            h:50,
+
+            vx:i%2===0 ? 1.3 : -1.3,
+
+            hp:40,
+            maxHp:40,
+
+            alive:true,
+
+            type:"normal",
+
+            hit:0
+
+        });
+
+    });
+
+}
+
+createEnemies();
+
+
+// ======================================================
+// БОС
+// ======================================================
+
+const boss = {
+
+    x:4550,
+    y:480,
+
+    w:110,
+    h:120,
+
+    vx:-1.5,
+
+    hp:500,
+    maxHp:500,
+
+    alive:true,
+
+    attackCooldown:0,
+
+    hit:0
+
+};
+
+
+// ======================================================
+// ПОВІДОМЛЕННЯ
+// ======================================================
+
+let messageTimer = 0;
+
+function showMessage(text,time=1500){
+
+    const el = document.getElementById("message");
+
+    el.textContent = text;
+    el.style.opacity = "1";
+
+    messageTimer = time;
+
+}
+
+
+// ======================================================
+// ЧАСТИНКИ
+// ======================================================
+
+function particle(x,y,color,count=10){
+
+    for(let i=0;i<count;i++){
+
+        particles.push({
+
+            x:x,
+            y:y,
+
+            vx:(Math.random()-.5)*8,
+            vy:(Math.random()-.5)*8,
+
+            life:30+Math.random()*30,
+
+            maxLife:60,
+
+            size:2+Math.random()*5,
+
+            color:color
+
+        });
+
+    }
+
+}
+
+
+// ======================================================
+// ПОСТРІЛ
+// ======================================================
+
+function shoot(player,id){
+
+    if(player.attackCooldown>0) return;
+
+    player.attackCooldown = 24;
+    player.attackTimer = 8;
+    player.attacks++;
+
+    const speed = 10 * player.facing;
+
+    projectiles.push({
+
+        x:player.x + player.w/2 + player.facing*25,
+        y:player.y + 28,
+
+        vx:speed,
+        vy:0,
+
+        r:10,
+
+        owner:id,
+
+        life:100,
+
+        color:id===1 ? "#36c8ff" : "#ff5577"
+
+    });
+
+    particle(
+        player.x+player.w/2,
+        player.y+30,
+        id===1 ? "#36c8ff" : "#ff5577",
+        8
+    );
+
+}
+
+
+// ======================================================
+// УДАР
+// ======================================================
+
+function meleeAttack(player,id){
+
+    if(player.attackCooldown>0) return;
+
+    player.attackCooldown = 30;
+    player.attackTimer = 12;
+
+    player.attacks++;
+
+    const range = 70;
+
+    const hitbox = {
+
+        x:
+            player.facing>0
+            ? player.x+player.w
+            : player.x-range,
+
+        y:player.y+10,
+
+        w:range,
+        h:player.h-15
+
+    };
+
+    for(const enemy of enemies){
+
+        if(!enemy.alive) continue;
+
+        if(rectHit(hitbox,enemy)){
+
+            enemy.hp -= 25;
+            enemy.hit = 8;
+
+            particle(
+                enemy.x+enemy.w/2,
+                enemy.y+enemy.h/2,
+                player.color,
+                15
+            );
+
+            if(enemy.hp<=0){
+
+                enemy.alive=false;
+
+                if(id===1) score1+=100;
+                else score2+=100;
+
+                particle(
+                    enemy.x+enemy.w/2,
+                    enemy.y+enemy.h/2,
+                    "#ffd740",
+                    25
+                );
+
+            }
+
+        }
+
+    }
+
+    if(boss.alive && rectHit(hitbox,boss)){
+
+        boss.hp -= 20;
+        boss.hit=8;
+
+        particle(
+            boss.x+boss.w/2,
+            boss.y+boss.h/2,
+            player.color,
+            20
+        );
+
+        if(id===1) score1+=50;
+        else score2+=50;
+
+    }
+
+}
+
+
+// ======================================================
+// КОЛІЗІЯ
+// ======================================================
+
+function rectHit(a,b){
+
+    return (
+
+        a.x < b.x+b.w &&
+        a.x+a.w > b.x &&
+        a.y < b.y+b.h &&
+        a.y+a.h > b.y
+
+    );
+
+}
+
+
+// ======================================================
+// ФІЗИКА ГРАВЦЯ
+// ======================================================
+
+function updatePlayer(player,id){
+
+    if(player.hp<=0) return;
+
+    if(player.attackCooldown>0)
+        player.attackCooldown--;
+
+    if(player.attackTimer>0)
+        player.attackTimer--;
+
+    if(player.invincible>0)
+        player.invincible--;
+
+    let left;
+    let right;
+    let jump;
+    let attack;
+
+    if(id===1){
+
+        left=keys["KeyA"];
+        right=keys["KeyD"];
+        jump=keys["KeyW"];
+        attack=keys["KeyF"];
+
+    }else{
+
+        left=keys["ArrowLeft"];
+        right=keys["ArrowRight"];
+        jump=keys["ArrowUp"];
+        attack=keys["KeyL"];
+
+    }
+
+
+    // Рух
+
+    if(left){
+
+        player.vx=-player.speed;
+        player.facing=-1;
+
+    }else if(right){
+
+        player.vx=player.speed;
+        player.facing=1;
+
+    }else{
+
+        player.vx*=.75;
+
+    }
+
+
+    // Стрибок
+
+    if(
+        jump &&
+        player.onGround
+    ){
+
+        player.vy=-player.jump;
+        player.onGround=false;
+
+    }
+
+
+    // Атака
+
+    if(attack){
+
+        meleeAttack(player,id);
+
+    }
+
+
+    // Гравітація
+
+    player.vy+=.65;
+
+    if(player.vy>18)
+        player.vy=18;
+
+
+    player.x+=player.vx;
+
+    player.y+=player.vy;
+
+
+    // Межі світу
+
+    if(player.x<0)
+        player.x=0;
+
+    if(player.x+player.w>worldWidth)
+        player.x=worldWidth-player.w;
+
+
+    // Платформи
+
+    player.onGround=false;
+
+    for(const p of platforms){
+
+        if(
+
+            player.x+player.w>p.x &&
+            player.x<p.x+p.w &&
+            player.y+player.h>=p.y &&
+            player.y+player.h<=p.y+30 &&
+            player.vy>=0
+
+        ){
+
+            player.y=p.y-player.h;
+            player.vy=0;
+            player.onGround=true;
+
+        }
+
+    }
+
+
+    // Падіння
+
+    if(player.y>H+400){
+
+        player.hp=0;
+
+    }
+
+}
+
+
+// ======================================================
+// ВОРОГИ
+// ======================================================
+
+function updateEnemies(){
+
+    for(const enemy of enemies){
+
+        if(!enemy.alive)
+            continue;
+
+        if(enemy.hit>0)
+            enemy.hit--;
+
+        enemy.x+=enemy.vx;
+
+        if(enemy.x<0 || enemy.x+enemy.w>worldWidth){
+
+            enemy.vx*=-1;
+
+        }
+
+
+        enemy.y+=8;
+
+        for(const p of platforms){
+
+            if(
+
+                enemy.x+enemy.w>p.x &&
+                enemy.x<p.x+p.w &&
+                enemy.y+enemy.h>=p.y &&
+                enemy.y+enemy.h<=p.y+20
+
+            ){
+
+                enemy.y=p.y-enemy.h;
+
+            }
+
+        }
+
+
+        // Атака гравців
+
+        if(
+            rectHit(enemy,player1) &&
+            player1.invincible<=0
+        ){
+
+            damagePlayer(player1,10);
+
+        }
+
+        if(
+            rectHit(enemy,player2) &&
+            player2.invincible<=0
+        ){
+
+            damagePlayer(player2,10);
+
+        }
+
+    }
+
+}
+
+
+// ======================================================
+// БОС
+// ======================================================
+
+function updateBoss(){
+
+    if(!boss.alive)
+        return;
+
+    if(boss.hit>0)
+        boss.hit--;
+
+    boss.x+=boss.vx;
+
+    if(
+        boss.x<4300 ||
+        boss.x>4800
+    ){
+
+        boss.vx*=-1;
+
+    }
+
+
+    boss.y+=8;
+
+    for(const p of platforms){
+
+        if(
+
+            boss.x+boss.w>p.x &&
+            boss.x<p.x+p.w &&
+            boss.y+boss.h>=p.y &&
+            boss.y+boss.h<=p.y+30
+
+        ){
+
+            boss.y=p.y-boss.h;
+
+        }
+
+    }
+
+
+    if(boss.attackCooldown>0)
+        boss.attackCooldown--;
+
+
+    if(
+        boss.attackCooldown<=0 &&
+        Math.random()<.02
+    ){
+
+        boss.attackCooldown=90;
+
+        const targets=[
+            player1,
+            player2
+        ];
+
+        const target =
+            targets[Math.floor(Math.random()*2)];
+
+        const dx =
+            target.x+target.w/2-
+            (boss.x+boss.w/2);
+
+        const dy =
+            target.y+target.h/2-
+            (boss.y+boss.h/2);
+
+        const length=Math.sqrt(dx*dx+dy*dy);
+
+        projectiles.push({
+
+            x:boss.x+boss.w/2,
+            y:boss.y+40,
+
+            vx:dx/length*7,
+            vy:dy/length*7,
+
+            r:14,
+
+            owner:0,
+
+            life:150,
+
+            color:"#ff1744"
+
+        });
+
+    }
+
+
+    if(boss.hp<=0){
+
+        boss.alive=false;
+
+        victory=true;
+
+        showMessage(
+            "🏆 БОС ПЕРЕМОЖЕНИЙ! ВИ ПЕРЕМОГЛИ!",
+            5000
+        );
+
+        particle(
+            boss.x+boss.w/2,
+            boss.y+boss.h/2,
+            "#ffd740",
+            100
+        );
+
+    }
+
+}
+
+
+// ======================================================
+// СНАРЯДИ
+// ======================================================
+
+function updateProjectiles(){
+
+    for(let i=projectiles.length-1;i>=0;i--){
+
+        const p=projectiles[i];
+
+        p.x+=p.vx;
+        p.y+=p.vy;
+
+        p.life--;
+
+        let remove =
+            p.life<=0 ||
+            p.x<-100 ||
+            p.x>worldWidth+100;
+
+
+        // Снаряд гравця 1
+
+        if(p.owner===1){
+
+            for(const enemy of enemies){
+
+                if(
+                    enemy.alive &&
+                    circleRectHit(p,enemy)
+                ){
+
+                    enemy.hp-=25;
+                    enemy.hit=8;
+
+                    particle(
+                        p.x,
+                        p.y,
+                        p.color,
+                        12
+                    );
+
+                    remove=true;
+
+                    if(enemy.hp<=0){
+
+                        enemy.alive=false;
+                        score1+=100;
+
+                    }
+
+                    break;
+
+                }
+
+            }
+
+
+            if(
+                !remove &&
+                boss.alive &&
+                circleRectHit(p,boss)
+            ){
+
+                boss.hp-=15;
+
+                particle(
+                    p.x,
+                    p.y,
+                    p.color,
+                    15
+                );
+
+                remove=true;
+
+                score1+=25;
+
+            }
+
+        }
+
+
+        // Снаряд гравця 2
+
+        if(p.owner===2){
+
+            for(const enemy of enemies){
+
+                if(
+                    enemy.alive &&
+                    circleRectHit(p,enemy)
+                ){
+
+                    enemy.hp-=25;
+                    enemy.hit=8;
+
+                    particle(
+                        p.x,
+                        p.y,
+                        p.color,
+                        12
+                    );
+
+                    remove=true;
+
+                    if(enemy.hp<=0){
+
+                        enemy.alive=false;
+                        score2+=100;
+
+                    }
+
+                    break;
+
+                }
+
+            }
+
+
+            if(
+                !remove &&
+                boss.alive &&
+                circleRectHit(p,boss)
+            ){
+
+                boss.hp-=15;
+
+                particle(
+                    p.x,
+                    p.y,
+                    p.color,
+                    15
+                );
+
+                remove=true;
+
+                score2+=25;
+
+            }
+
+        }
+
+
+        // Снаряд боса
+
+        if(p.owner===0){
+
+            if(
+                circleRectHit(p,player1) &&
+                player1.invincible<=0
+            ){
+
+                damagePlayer(player1,15);
+                remove=true;
+
+            }
+
+            if(
+                circleRectHit(p,player2) &&
+                player2.invincible<=0
+            ){
+
+                damagePlayer(player2,15);
+                remove=true;
+
+            }
+
+        }
+
+
+        if(remove)
+            projectiles.splice(i,1);
+
+    }
+
+}
+
+
+function circleRectHit(c,r){
+
+    const closestX=Math.max(
+        r.x,
+        Math.min(c.x,r.x+r.w)
+    );
+
+    const closestY=Math.max(
+        r.y,
+        Math.min(c.y,r.y+r.h)
+    );
+
+    const dx=c.x-closestX;
+    const dy=c.y-closestY;
+
+    return dx*dx+dy*dy<c.r*c.r;
+
+}
+
+
+// ======================================================
+// ШКОДА
+// ======================================================
+
+function damagePlayer(player,amount){
+
+    if(player.invincible>0)
+        return;
+
+    player.hp-=amount;
+
+    player.invincible=50;
+
+    player.vy=-6;
+
+    player.vx*= -1;
+
+    particle(
+        player.x+player.w/2,
+        player.y+player.h/2,
+        "#ff4050",
+        15
+    );
+
+    shake=10;
+
+    if(player.hp<0)
+        player.hp=0;
+
+}
+
+
+// ======================================================
+// МОНЕТИ / БОНУСИ
+// ======================================================
+
+function updateItems(){
+
+    const players=[
+        player1,
+        player2
+    ];
+
+    for(const c of coins){
+
+        if(c.taken)
+            continue;
+
+        c.phase+=.08;
+
+        for(let i=0;i<players.length;i++){
+
+            const p=players[i];
+
+            if(
+
+                p.x<c.x+c.r &&
+                p.x+p.w>c.x-c.r &&
+                p.y<c.y+c.r &&
+                p.y+p.h>c.y-c.r
+
+            ){
+
+                c.taken=true;
+
+                p.coins++;
+
+                if(i===0)
+                    score1+=25;
+                else
+                    score2+=25;
+
+                particle(
+                    c.x,
+                    c.y,
+                    "#ffd740",
+                    12
+                );
+
+            }
+
+        }
+
+    }
+
+
+    for(const power of powerups){
+
+        if(power.taken)
+            continue;
+
+        for(const p of players){
+
+            if(rectHit(
+
+                p,
+
+                {
+                    x:power.x-15,
+                    y:power.y-15,
+                    w:30,
+                    h:30
+                }
+
+            )){
+
+                power.taken=true;
+
+                if(power.type==="heal"){
+
+                    p.hp=Math.min(
+                        p.maxHp,
+                        p.hp+35
+                    );
+
+                    showMessage(
+                        "❤️ Здоров'я відновлено!",
+                        1000
+                    );
+
+                }
+
+
+                if(power.type==="speed"){
+
+                    p.speed+=2;
+
+                    showMessage(
+                        "⚡ Швидкість збільшена!",
+                        1000
+                    );
+
+                }
+
+
+                if(power.type==="power"){
+
+                    p.attackDamage=50;
+
+                    showMessage(
+                        "💥 СИЛА АТАКИ ЗБІЛЬШЕНА!",
+                        1200
+                    );
+
+                }
+
+
+                particle(
+                    power.x,
+                    power.y,
+                    "#7cff00",
+                    25
+                );
+
+            }
+
+        }
+
+    }
+
+}
+
+
+// ======================================================
+// ЧАСТИНКИ
+// ======================================================
+
+function updateParticles(){
+
+    for(let i=particles.length-1;i>=0;i--){
+
+        const p=particles[i];
+
+        p.x+=p.vx;
+        p.y+=p.vy;
+
+        p.vy+=.15;
+
+        p.life--;
+
+        if(p.life<=0){
+
+            particles.splice(i,1);
+
+        }
+
+    }
+
+}
+
+
+// ======================================================
+// МАЛЮВАННЯ ФОНУ
+// ======================================================
+
+function drawBackground(){
+
+    const gradient=ctx.createLinearGradient(
+        0,0,0,H
+    );
+
+    gradient.addColorStop(0,"#18234c");
+    gradient.addColorStop(1,"#070a13");
+
+    ctx.fillStyle=gradient;
+    ctx.fillRect(0,0,W,H);
+
+
+    // Місяць
+
+    ctx.beginPath();
+
+    ctx.arc(
+        W*.8,
+        H*.16,
+        70,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fillStyle="#f3f0c7";
+    ctx.fill();
+
+
+    // Зірки
+
+    for(let i=0;i<100;i++){
+
+        const x=
+            ((i*791)%2000-cameraX*.08)
+            %W;
+
+        const y=
+            (i*113)%450;
+
+        ctx.fillStyle=
+            i%3===0
+            ? "#ffffff"
+            : "#7784ad";
+
+        ctx.fillRect(
+            x<0?x+W:x,
+            y,
+            2,
+            2
+        );
+
+    }
+
+
+    // Далекі гори
+
+    ctx.fillStyle="#10172c";
+
+    ctx.beginPath();
+
+    ctx.moveTo(0,H-170);
+
+    for(let x=0;x<=W+200;x+=150){
+
+        const y=
+            H-170-
+            Math.sin((x+cameraX*.1)*.01)*60-
+            ((x/150)%2)*45;
+
+        ctx.lineTo(x,y);
+
+    }
+
+    ctx.lineTo(W,H);
+    ctx.lineTo(0,H);
+    ctx.closePath();
+
+    ctx.fill();
+
+}
+
+
+// ======================================================
+// КАМЕРА
+// ======================================================
+
+function updateCamera(){
+
+    const center =
+        (player1.x+player2.x)/2;
+
+    cameraX =
+        center-W/2;
+
+    if(cameraX<0)
+        cameraX=0;
+
+    if(cameraX>worldWidth-W)
+        cameraX=worldWidth-W;
+
+}
+
+
+// ======================================================
+// ПЛАТФОРМИ
+// ======================================================
+
+function drawPlatforms(){
+
+    for(const p of platforms){
+
+        const x=p.x-cameraX;
+
+        if(x+p.w<0 || x>W)
+            continue;
+
+        ctx.fillStyle="#26324e";
+
+        ctx.fillRect(
+            x,
+            p.y,
+            p.w,
+            p.h
+        );
+
+        ctx.fillStyle="#4c608d";
+
+        ctx.fillRect(
+            x,
+            p.y,
+            p.w,
+            7
+        );
+
+        ctx.fillStyle="#182039";
+
+        for(let bx=x;bx<x+p.w;bx+=35){
+
+            ctx.fillRect(
+                bx,
+                p.y+10,
+                2,
+                p.h-10
+            );
+
+        }
+
+    }
+
+}
+
+
+// ======================================================
+// МАЛЮВАННЯ ГРАВЦЯ
+// ======================================================
+
+function drawPlayer(player){
+
+    const x=player.x-cameraX;
+    const y=player.y;
+
+    if(
+        player.invincible>0 &&
+        Math.floor(player.invincible/5)%2===0
+    )
+        return;
+
+
+    ctx.save();
+
+    // Тінь
+
+    ctx.fillStyle="rgba(0,0,0,.3)";
+
+    ctx.beginPath();
+
+    ctx.ellipse(
+        x+player.w/2,
+        y+player.h+5,
+        27,
+        7,
+        0,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+
+    // Ноги
+
+    ctx.fillStyle="#20243a";
+
+    ctx.fillRect(
+        x+6,
+        y+45,
+        12,
+        18
+    );
+
+    ctx.fillRect(
+        x+25,
+        y+45,
+        12,
+        18
+    );
+
+
+    // Тіло
+
+    ctx.fillStyle=player.color;
+
+    ctx.fillRect(
+        x+5,
+        y+18,
+        32,
+        32
+    );
+
+
+    // Голова
+
+    ctx.fillStyle="#ffd0a8";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x+player.w/2,
+        y+13,
+        15,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+
+    // Волосся
+
+    ctx.fillStyle="#242033";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x+player.w/2,
+        y+8,
+        15,
+        Math.PI,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+
+    // Око
+
+    ctx.fillStyle="#111";
+
+    ctx.fillRect(
+        x+
+        (player.facing>0?26:11),
+        y+10,
+        4,
+        4
+    );
+
+
+    // Рука
+
+    ctx.fillStyle=player.color;
+
+    ctx.fillRect(
+        x+
+        (player.facing>0?34:-5),
+        y+22,
+        12,
+        10
+    );
+
+
+    // Удар
+
+    if(player.attackTimer>0){
+
+        ctx.strokeStyle="#ffffff";
+        ctx.lineWidth=6;
+
+        ctx.beginPath();
+
+        if(player.facing>0){
+
+            ctx.arc(
+                x+40,
+                y+30,
+                35,
+                -.9,
+                .9
+            );
+
+        }else{
+
+            ctx.arc(
+                x+2,
+                y+30,
+                35,
+                Math.PI-.9,
+                Math.PI+.9
+            );
+
+        }
+
+        ctx.stroke();
+
+    }
+
+    ctx.restore();
+
+}
+
+
+// ======================================================
+// МАЛЮВАННЯ ВОРОГІВ
+// ======================================================
+
+function drawEnemies(){
+
+    for(const e of enemies){
+
+        if(!e.alive)
+            continue;
+
+        const x=e.x-cameraX;
+
+        ctx.fillStyle=
+            e.hit>0
+            ? "#ffffff"
+            : "#9c3cff";
+
+        ctx.fillRect(
+            x,
+            e.y,
+            e.w,
+            e.h
+        );
+
+        ctx.fillStyle="#111";
+
+        ctx.fillRect(
+            x+8,
+            e.y+12,
+            8,
+            8
+        );
+
+        ctx.fillRect(
+            x+29,
+            e.y+12,
+            8,
+            8
+        );
+
+        // HP
+
+        ctx.fillStyle="#24152f";
+
+        ctx.fillRect(
+            x,
+            e.y-9,
+            e.w,
+            5
+        );
+
+        ctx.fillStyle="#65ff65";
+
+        ctx.fillRect(
+            x,
+            e.y-9,
+            e.w*(e.hp/e.maxHp),
+            5
+        );
+
+    }
+
+}
+
+
+// ======================================================
+// МАЛЮВАННЯ БОСА
+// ======================================================
+
+function drawBoss(){
+
+    if(!boss.alive)
+        return;
+
+    const x=boss.x-cameraX;
+
+    ctx.save();
+
+    ctx.fillStyle=
+        boss.hit>0
+        ? "#ffffff"
+        : "#c628ff";
+
+    ctx.fillRect(
+        x,
+        boss.y,
+        boss.w,
+        boss.h
+    );
+
+
+    // Роги
+
+    ctx.fillStyle="#ffdb64";
+
+    ctx.beginPath();
+
+    ctx.moveTo(x+15,boss.y);
+    ctx.lineTo(x+30,boss.y-35);
+    ctx.lineTo(x+43,boss.y+5);
+
+    ctx.fill();
+
+    ctx.beginPath();
+
+    ctx.moveTo(x+67,boss.y+5);
+    ctx.lineTo(x+82,boss.y-35);
+    ctx.lineTo(x+97,boss.y);
+
+    ctx.fill();
+
+
+    // Очі
+
+    ctx.fillStyle="#ff1744";
+
+    ctx.fillRect(
+        x+20,
+        boss.y+32,
+        20,
+        12
+    );
+
+    ctx.fillRect(
+        x+70,
+        boss.y+32,
+        20,
+        12
+    );
+
+
+    // HP
+
+    ctx.fillStyle="#220c2d";
+
+    ctx.fillRect(
+        x,
+        boss.y-20,
+        boss.w,
+        8
+    );
+
+    ctx.fillStyle="#ff304f";
+
+    ctx.fillRect(
+        x,
+        boss.y-20,
+        boss.w*(boss.hp/boss.maxHp),
+        8
+    );
+
+    ctx.restore();
+
+}
+
+
+// ======================================================
+// МОНЕТИ
+// ======================================================
+
+function drawCoins(){
+
+    for(const c of coins){
+
+        if(c.taken)
+            continue;
+
+        const x=c.x-cameraX;
+
+        const y=
+            c.y+
+            Math.sin(c.phase)*5;
+
+        ctx.fillStyle="#ffd740";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            y,
+            c.r,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+
+        ctx.strokeStyle="#fff1a8";
+        ctx.lineWidth=2;
+
+        ctx.stroke();
+
+        ctx.fillStyle="#b27a00";
+
+        ctx.font="bold 12px Arial";
+        ctx.textAlign="center";
+        ctx.textBaseline="middle";
+
+        ctx.fillText(
+            "$",
+            x,
+            y
+        );
+
+    }
+
+}
+
+
+// ======================================================
+// POWERUPS
+// ======================================================
+
+function drawPowerups(){
+
+    for(const p of powerups){
+
+        if(p.taken)
+            continue;
+
+        const x=p.x-cameraX;
+
+        let color;
+
+        if(p.type==="heal")
+            color="#4cff7a";
+
+        if(p.type==="speed")
+            color="#00e5ff";
+
+        if(p.type==="power")
+            color="#ff9d00";
+
+
+        ctx.fillStyle=color;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            p.y,
+            17,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+
+
+        ctx.fillStyle="#fff";
+
+        ctx.font="bold 16px Arial";
+        ctx.textAlign="center";
+        ctx.textBaseline="middle";
+
+        if(p.type==="heal")
+            ctx.fillText("❤",x,p.y);
+
+        if(p.type==="speed")
+            ctx.fillText("⚡",x,p.y);
+
+        if(p.type==="power")
+            ctx.fillText("★",x,p.y);
+
+    }
+
+}
+
+
+// ======================================================
+// СНАРЯДИ
+// ======================================================
+
+function drawProjectiles(){
+
+    for(const p of projectiles){
+
+        const x=p.x-cameraX;
+
+        ctx.shadowBlur=20;
+        ctx.shadowColor=p.color;
+
+        ctx.fillStyle=p.color;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            x,
+            p.y,
+            p.r,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+
+        ctx.shadowBlur=0;
+
+    }
+
+}
+
+
+// ======================================================
+// ЧАСТИНКИ
+// ======================================================
+
+function drawParticles(){
+
+    for(const p of particles){
+
+        const x=p.x-cameraX;
+
+        ctx.globalAlpha=
+            Math.max(0,p.life/p.maxLife);
+
+        ctx.fillStyle=p.color;
+
+        ctx.fillRect(
+            x,
+            p.y,
+            p.size,
+            p.size
+        );
+
+    }
+
+    ctx.globalAlpha=1;
+
+}
+
+
+// ======================================================
+// ОНОВЛЕННЯ HUD
+// ======================================================
+
+function updateHUD(){
+
+    document.getElementById("hp1").style.width =
+        Math.max(
+            0,
+            player1.hp/player1.maxHp*100
+        )+"%";
+
+
+    document.getElementById("hp2").style.width =
+        Math.max(
+            0,
+            player2.hp/player2.maxHp*100
+        )+"%";
+
+
+    document.getElementById("stats1").textContent =
+        `❤️ ${Math.ceil(player1.hp)} | 🪙 ${player1.coins} | ⚔️ ${player1.attacks} | ⭐ ${score1}`;
+
+
+    document.getElementById("stats2").textContent =
+        `❤️ ${Math.ceil(player2.hp)} | 🪙 ${player2.coins} | ⚔️ ${player2.attacks} | ⭐ ${score2}`;
+
+
+    const bossBar =
+        document.getElementById("bossBar");
+
+
+    if(
+        boss.alive &&
+        player1.x>3500
+    ){
+
+        bossBar.style.display="block";
+
+        document.getElementById("bossHp").style.width =
+            Math.max(
+                0,
+                boss.hp/boss.maxHp*100
+            )+"%";
+
+    }else{
+
+        bossBar.style.display="none";
+
+    }
+
+}
+
+
+// ======================================================
+// ПЕРЕВІРКА ЗАКІНЧЕННЯ
+// ======================================================
+
+function checkGameOver(){
+
+    if(victory)
+        return;
+
+
+    if(
+        player1.hp<=0 &&
+        player2.hp<=0
+    ){
+
+        gameOver=true;
+
+        showMessage(
+            "💀 ОБИДВА ГРАВЦІ ПЕРЕМОЖЕНІ!",
+            5000
+        );
+
+    }
+
+}
+
+
+// ======================================================
+// СКИДАННЯ ГРИ
+// ======================================================
+
+function resetGame(){
+
+    player1.x=500;
+    player1.y=300;
+    player1.vx=0;
+    player1.vy=0;
+    player1.hp=100;
+    player1.coins=0;
+    player1.attacks=0;
+    player1.speed=5;
+    player1.attackCooldown=0;
+    player1.invincible=0;
+
+    player2.x=650;
+    player2.y=300;
+    player2.vx=0;
+    player2.vy=0;
+    player2.hp=100;
+    player2.coins=0;
+    player2.attacks=0;
+    player2.speed=5;
+    player2.attackCooldown=0;
+    player2.invincible=0;
+
+    score1=0;
+    score2=0;
+
+    particles=[];
+    projectiles=[];
+
+    boss.hp=boss.maxHp;
+    boss.alive=true;
+
+    gameOver=false;
+    victory=false;
+
+    createCoins();
+    createPowerups();
+    createEnemies();
+
+}
+
+
+// ======================================================
+// ГОЛОВНИЙ ЦИКЛ
+// ======================================================
+
+function update(){
+
+    if(!gameStarted)
+        return;
+
+
+    if(gameOver || victory){
+
+        if(keys["KeyR"]){
+
+            resetGame();
+
+        }
+
+        return;
+
+    }
+
+
+    updatePlayer(player1,1);
+    updatePlayer(player2,2);
+
+    updateEnemies();
+    updateBoss();
+
+    updateProjectiles();
+
+    updateItems();
+
+    updateParticles();
+
+    updateCamera();
+
+    updateHUD();
+
+    checkGameOver();
+
+
+    if(messageTimer>0){
+
+        messageTimer-=16;
+
+        if(messageTimer<=0){
+
+            document.getElementById("message")
+                .style.opacity="0";
+
+        }
+
+    }
+
+
+    if(shake>0)
+        shake--;
+
+}
+
+
+// ======================================================
+// МАЛЮВАННЯ
+// ======================================================
+
+function draw(){
+
+    ctx.save();
+
+
+    if(shake>0){
+
+        ctx.translate(
+            (Math.random()-.5)*shake,
+            (Math.random()-.5)*shake
+        );
+
+    }
+
+
+    drawBackground();
+
+
+    ctx.save();
+
+    ctx.translate(
+        -cameraX,
+        0
+    );
+
+
+    // платформи
+
+    for(const p of platforms){
+
+        ctx.fillStyle="#26324e";
+
+        ctx.fillRect(
+            p.x,
+            p.y,
+            p.w,
+            p.h
+        );
+
+        ctx.fillStyle="#4c608d";
+
+        ctx.fillRect(
+            p.x,
+            p.y,
+            p.w,
+            7
+        );
+
+    }
+
+
+    ctx.restore();
+
+
+    drawCoins();
+    drawPowerups();
+
+    drawEnemies();
+    drawBoss();
+
+    drawProjectiles();
+
+    drawPlayer(player1);
+    drawPlayer(player2);
+
+    drawParticles();
+
+
+    ctx.restore();
+
+}
+
+
+// ======================================================
+// GAME LOOP
+// ======================================================
+
+function loop(){
+
+    update();
+    draw();
+
+    requestAnimationFrame(loop);
+
+}
+
+loop();
+
+
+// ======================================================
+// СТАРТ
+// ======================================================
+
+document.getElementById("startButton")
+.addEventListener("click",()=>{
+
+    document.getElementById("menu")
+        .style.display="none";
+
+    gameStarted=true;
+
+    showMessage(
+        "⚔️ БИТВА ПОЧАЛАСЯ!",
+        1800
+    );
+
+});
+
+
+// ======================================================
+// ПОВТОРНИЙ СТАРТ
+// ======================================================
+
+window.addEventListener("keydown",e=>{
+
+    if(
+        gameStarted &&
+        (gameOver || victory) &&
+        e.code==="KeyR"
+    ){
+
+        resetGame();
+
+        showMessage(
+            "🔄 НОВА БИТВА!",
+            1500
+        );
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>

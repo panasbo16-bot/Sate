@@ -1,0 +1,2819 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DUO ROAD — Гра на двох</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #07101d;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#gameWrap {
+    position: relative;
+    width: min(1200px, 100vw);
+    height: min(700px, 100vh);
+    overflow: hidden;
+    background: #101b2b;
+}
+
+canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* МЕНЮ */
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(3, 8, 18, 0.94);
+    z-index: 50;
+}
+
+.panel {
+    width: min(900px, 94%);
+    padding: 30px;
+    border: 2px solid #4268a8;
+    border-radius: 24px;
+    background: #0c1830;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+}
+
+h1 {
+    font-size: 52px;
+    margin: 0 0 8px;
+    color: #f4c542;
+}
+
+h2 {
+    margin: 8px 0 15px;
+}
+
+p {
+    font-size: 18px;
+    line-height: 1.5;
+    color: #d9e5fa;
+}
+
+.controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin: 22px 0;
+}
+
+.card {
+    background: #142541;
+    border-radius: 16px;
+    padding: 18px;
+    border: 1px solid #2c4770;
+}
+
+.blue {
+    color: #55baff;
+}
+
+.orange {
+    color: #ffab3d;
+}
+
+button {
+    border: 0;
+    border-radius: 14px;
+    padding: 16px 34px;
+    font-size: 21px;
+    font-weight: bold;
+    color: white;
+    background: #2667d9;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #3479ed;
+    transform: scale(1.03);
+}
+
+/* HUD */
+
+#hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    z-index: 10;
+    display: none;
+    gap: 10px;
+    justify-content: space-between;
+    pointer-events: none;
+}
+
+.hudBox {
+    background: rgba(5, 12, 25, .84);
+    border: 1px solid #36517a;
+    border-radius: 12px;
+    padding: 9px 13px;
+    min-width: 190px;
+}
+
+.center {
+    text-align: center;
+}
+
+.bar {
+    height: 10px;
+    background: #26334a;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 5px;
+}
+
+.fill {
+    height: 100%;
+}
+
+#carHpBar {
+    background: #54dc79;
+}
+
+#bossBox {
+    position: absolute;
+    z-index: 11;
+    top: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(580px, 70%);
+    display: none;
+    text-align: center;
+    background: rgba(5,12,25,.85);
+    padding: 8px 12px;
+    border-radius: 12px;
+}
+
+#bossBar {
+    height: 13px;
+    background: #e24b65;
+    border-radius: 10px;
+}
+
+#message {
+    position: absolute;
+    z-index: 20;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,.78);
+    padding: 10px 18px;
+    border-radius: 10px;
+    opacity: 0;
+    transition: .2s;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+.small {
+    font-size: 14px;
+    color: #9fb2d3;
+}
+
+@media (max-width: 750px) {
+    h1 {
+        font-size: 35px;
+    }
+
+    .controls {
+        grid-template-columns: 1fr;
+    }
+
+    .panel {
+        padding: 20px;
+    }
+
+    .hudBox {
+        min-width: 0;
+        font-size: 12px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div id="gameWrap">
+
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+
+<div id="hud">
+
+    <div class="hudBox">
+        <b class="blue">🔵 ГРАВЕЦЬ 1 — ВОДІЙ</b>
+        <br>
+        ❤️ Машина:
+        <span id="hpText">100</span>%
+        <div class="bar">
+            <div id="carHpBar" class="fill" style="width:100%"></div>
+        </div>
+    </div>
+
+    <div class="hudBox center">
+        🌍 <b id="zoneText">МІСТО</b>
+        <br>
+        📏 <span id="distanceText">0</span> м
+        &nbsp;
+        🪙 <span id="coinsText">0</span>
+        &nbsp;
+        ⭐ <span id="scoreText">0</span>
+    </div>
+
+    <div class="hudBox">
+        <b class="orange">🟠 ГРАВЕЦЬ 2 — МЕХАНІК</b>
+        <br>
+        🔫 SPACE — стріляти
+        <br>
+        🔧 R — ремонт
+        &nbsp;
+        ⚡ Q — турбо
+    </div>
+
+</div>
+
+<!-- BOSS HUD -->
+
+<div id="bossBox">
+    <b id="bossName">БОС</b>
+
+    <div class="bar">
+        <div id="bossBar" class="fill" style="width:100%"></div>
+    </div>
+</div>
+
+<div id="message"></div>
+
+<!-- ГОЛОВНЕ МЕНЮ -->
+
+<div id="menu" class="overlay">
+
+    <div class="panel">
+
+        <h1>🚗 DUO ROAD</h1>
+
+        <h2>Кооперативна гра на двох</h2>
+
+        <p>
+            Ви керуєте <b>однією машиною</b>.
+            Один гравець водить, другий захищає машину,
+            стріляє та ремонтує її.
+        </p>
+
+        <p>
+            🛡️ <b>Гравці не можуть бити один одного.</b>
+        </p>
+
+        <div class="controls">
+
+            <div class="card">
+
+                <h2 class="blue">
+                    🔵 Гравець 1 — ВОДІЙ
+                </h2>
+
+                <p>
+                    <b>W / ↑</b> — їхати швидше
+                    <br>
+                    <b>S / ↓</b> — гальмувати
+                    <br>
+                    <b>A / ←</b> — ліворуч
+                    <br>
+                    <b>D / →</b> — праворуч
+                </p>
+
+            </div>
+
+            <div class="card">
+
+                <h2 class="orange">
+                    🟠 Гравець 2 — МЕХАНІК
+                </h2>
+
+                <p>
+                    <b>SPACE</b> — стріляти
+                    <br>
+                    <b>R</b> — ремонтувати
+                    <br>
+                    <b>Q</b> — турбо
+                </p>
+
+            </div>
+
+        </div>
+
+        <p class="small">
+            🎯 Мета: проїхати всі 5 зон, збирати монети,
+            знищувати ворогів та перемогти босів.
+        </p>
+
+        <button id="startButton">
+            ПОЧАТИ ГРУ
+        </button>
+
+    </div>
+
+</div>
+
+<!-- ПЕРЕМОГА -->
+
+<div id="winScreen" class="overlay" style="display:none">
+
+    <div class="panel">
+
+        <h1>🏆 ПЕРЕМОГА!</h1>
+
+        <h2>Ви доїхали до кінця!</h2>
+
+        <p>
+            Команда пройшла всі 5 зон.
+        </p>
+
+        <p>
+            🪙 Монети:
+            <b id="finalCoins">0</b>
+        </p>
+
+        <p>
+            ⭐ Очки:
+            <b id="finalScore">0</b>
+        </p>
+
+        <button onclick="location.reload()">
+            ГРАТИ ЩЕ РАЗ
+        </button>
+
+    </div>
+
+</div>
+
+<!-- ПОРАЗКА -->
+
+<div id="loseScreen" class="overlay" style="display:none">
+
+    <div class="panel">
+
+        <h1>💥 МАШИНА ЗНИЩЕНА</h1>
+
+        <h2>Подорож закінчена</h2>
+
+        <p>
+            Ваша машина отримала занадто багато пошкоджень.
+        </p>
+
+        <button onclick="location.reload()">
+            СПРОБУВАТИ ЩЕ РАЗ
+        </button>
+
+    </div>
+
+</div>
+
+<script>
+
+/* =========================================================
+   CANVAS
+========================================================= */
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const WIDTH = 1200;
+const HEIGHT = 700;
+
+canvas.width = WIDTH;
+canvas.height = HEIGHT;
+
+
+/* =========================================================
+   КЛАВІАТУРА
+========================================================= */
+
+const keys = {};
+
+window.addEventListener("keydown", function(e) {
+
+    keys[e.key.toLowerCase()] = true;
+
+    if (e.code === "Space") {
+        keys.space = true;
+    }
+
+    if (
+        e.key === "ArrowUp" ||
+        e.key === "ArrowDown" ||
+        e.key === "ArrowLeft" ||
+        e.key === "ArrowRight" ||
+        e.code === "Space"
+    ) {
+        e.preventDefault();
+    }
+
+});
+
+window.addEventListener("keyup", function(e) {
+
+    keys[e.key.toLowerCase()] = false;
+
+    if (e.code === "Space") {
+        keys.space = false;
+    }
+
+});
+
+
+/* =========================================================
+   СТАН ГРИ
+========================================================= */
+
+let gameRunning = false;
+
+let distance = 0;
+
+let speed = 4;
+
+let coins = 0;
+
+let score = 0;
+
+let carHP = 100;
+
+let zoneIndex = 0;
+
+let enemyTimer = 40;
+
+let coinTimer = 10;
+
+let obstacleTimer = 30;
+
+let shootCooldown = 0;
+
+let repairCooldown = 0;
+
+let turbo = 0;
+
+let shake = 0;
+
+let messageTimer = 0;
+
+let boss = null;
+
+let bossBullets = [];
+
+let objects = [];
+
+let particles = [];
+
+
+/* =========================================================
+   ЗОНИ
+========================================================= */
+
+const zones = [
+
+    {
+        name: "МІСТО",
+        sky: "#182b48",
+        road: "#303b4d",
+        side: "#152b25",
+        boss: "🚓 ТАНК-КАРА",
+        bossHP: 280
+    },
+
+    {
+        name: "ПУСТЕЛЯ",
+        sky: "#7b5433",
+        road: "#514537",
+        side: "#76552f",
+        boss: "🐲 ПІЩАНИЙ ЗВІР",
+        bossHP: 330
+    },
+
+    {
+        name: "ЛІС",
+        sky: "#102d26",
+        road: "#263b37",
+        side: "#102d20",
+        boss: "🌲 ЛІСОВИЙ ГІГАН",
+        bossHP: 380
+    },
+
+    {
+        name: "СНІГ",
+        sky: "#9eb7ca",
+        road: "#536273",
+        side: "#d7e6ee",
+        boss: "❄️ КРИЖАНИЙ ТИТАН",
+        bossHP: 430
+    },
+
+    {
+        name: "КОСМОС",
+        sky: "#080b21",
+        road: "#242744",
+        side: "#080b1d",
+        boss: "👾 КОСМІЧНИЙ ЛЕВІАФАН",
+        bossHP: 520
+    }
+
+];
+
+
+/* =========================================================
+   МАШИНА
+========================================================= */
+
+const car = {
+
+    x: 600,
+
+    y: 555,
+
+    width: 92,
+
+    height: 54,
+
+    vx: 0,
+
+    tilt: 0
+
+};
+
+
+/* =========================================================
+   СМУГИ
+========================================================= */
+
+const lanes = [
+    430,
+    515,
+    600,
+    685,
+    770
+];
+
+
+/* =========================================================
+   ДОПОМІЖНІ ФУНКЦІЇ
+========================================================= */
+
+function clamp(value, min, max) {
+
+    return Math.max(min, Math.min(max, value));
+
+}
+
+
+function random(min, max) {
+
+    return Math.random() * (max - min) + min;
+
+}
+
+
+function showMessage(text) {
+
+    const message = document.getElementById("message");
+
+    message.textContent = text;
+
+    message.style.opacity = "1";
+
+    messageTimer = 120;
+
+}
+
+
+/* =========================================================
+   ЧАСТИНКИ
+========================================================= */
+
+function createParticles(x, y, color, amount = 10) {
+
+    for (let i = 0; i < amount; i++) {
+
+        particles.push({
+
+            x: x,
+
+            y: y,
+
+            vx: random(-4, 4),
+
+            vy: random(-4, 2),
+
+            life: random(20, 45),
+
+            color: color,
+
+            size: random(2, 6)
+
+        });
+
+    }
+
+}
+
+
+/* =========================================================
+   ЗІТКНЕННЯ
+========================================================= */
+
+function collision(a, b) {
+
+    return (
+
+        a.x - a.width / 2 < b.x + b.width / 2 &&
+
+        a.x + a.width / 2 > b.x - b.width / 2 &&
+
+        a.y - a.height / 2 < b.y + b.height / 2 &&
+
+        a.y + a.height / 2 > b.y - b.height / 2
+
+    );
+
+}
+
+
+/* =========================================================
+   СКИДАННЯ ЗОНИ
+========================================================= */
+
+function resetZone() {
+
+    objects = [];
+
+    boss = null;
+
+    bossBullets = [];
+
+    enemyTimer = 50;
+
+    coinTimer = 15;
+
+    obstacleTimer = 35;
+
+    car.x = 600;
+
+    car.y = 555;
+
+    car.vx = 0;
+
+    speed = 3.5;
+
+}
+
+
+/* =========================================================
+   ПОЧАТОК
+========================================================= */
+
+function startGame() {
+
+    document.getElementById("menu").style.display = "none";
+
+    document.getElementById("hud").style.display = "flex";
+
+    gameRunning = true;
+
+    zoneIndex = 0;
+
+    distance = 0;
+
+    coins = 0;
+
+    score = 0;
+
+    carHP = 100;
+
+    turbo = 0;
+
+    resetZone();
+
+    requestAnimationFrame(gameLoop);
+
+}
+
+
+/* =========================================================
+   СТВОРЕННЯ ОБ'ЄКТІВ
+========================================================= */
+
+function spawnObject(type) {
+
+    const x =
+        lanes[Math.floor(Math.random() * lanes.length)];
+
+
+    if (type === "coin") {
+
+        objects.push({
+
+            type: "coin",
+
+            x: x,
+
+            y: -40,
+
+            width: 18,
+
+            height: 18,
+
+            vy: 2.5
+
+        });
+
+    }
+
+
+    else if (type === "repair") {
+
+        objects.push({
+
+            type: "repair",
+
+            x: x,
+
+            y: -50,
+
+            width: 30,
+
+            height: 30,
+
+            vy: 2.3
+
+        });
+
+    }
+
+
+    else if (type === "turbo") {
+
+        objects.push({
+
+            type: "turbo",
+
+            x: x,
+
+            y: -50,
+
+            width: 30,
+
+            height: 30,
+
+            vy: 2.3
+
+        });
+
+    }
+
+
+    else if (type === "enemy") {
+
+        objects.push({
+
+            type: "enemy",
+
+            x: x,
+
+            y: -60,
+
+            width: 58,
+
+            height: 42,
+
+            vy: random(2.4, 4),
+
+            hp: 55,
+
+            maxHP: 55,
+
+            shootTimer: 80
+
+        });
+
+    }
+
+
+    else if (type === "rock") {
+
+        objects.push({
+
+            type: "rock",
+
+            x: x,
+
+            y: -50,
+
+            width: random(40, 65),
+
+            height: random(35, 55),
+
+            vy: random(3, 5)
+
+        });
+
+    }
+
+}
+
+
+/* =========================================================
+   ГРАВЕЦЬ 1 — ВОДІЙ
+========================================================= */
+
+function updateDriver() {
+
+    const left =
+        keys.a ||
+        keys.arrowleft;
+
+    const right =
+        keys.d ||
+        keys.arrowright;
+
+    const up =
+        keys.w ||
+        keys.arrowup;
+
+    const down =
+        keys.s ||
+        keys.arrowdown;
+
+
+    if (left) {
+
+        car.vx -= 0.55;
+
+    }
+
+
+    if (right) {
+
+        car.vx += 0.55;
+
+    }
+
+
+    if (!left && !right) {
+
+        car.vx *= 0.84;
+
+    }
+
+
+    car.vx = clamp(
+        car.vx,
+        -7,
+        7
+    );
+
+
+    car.x += car.vx;
+
+
+    car.x = clamp(
+        car.x,
+        365,
+        835
+    );
+
+
+    if (up) {
+
+        speed +=
+            (7.5 - speed) * 0.035;
+
+    }
+
+    else if (down) {
+
+        speed +=
+            (1.2 - speed) * 0.035;
+
+    }
+
+    else {
+
+        speed +=
+            (4.2 - speed) * 0.035;
+
+    }
+
+
+    if (turbo > 0) {
+
+        speed += 0.12;
+
+        turbo--;
+
+        if (Math.random() < 0.4) {
+
+            createParticles(
+                car.x - 35,
+                car.y + 25,
+                "#65d8ff",
+                2
+            );
+
+        }
+
+    }
+
+
+    car.tilt = car.vx * 0.035;
+
+}
+
+
+/* =========================================================
+   ГРАВЕЦЬ 2 — МЕХАНІК
+========================================================= */
+
+let previousQ = false;
+
+
+function updateMechanic() {
+
+    /* СТРІЛЬБА */
+
+    if (
+        keys.space &&
+        shootCooldown <= 0
+    ) {
+
+        shootCooldown = 10;
+
+
+        objects.push({
+
+            type: "bullet",
+
+            x: car.x,
+
+            y: car.y - 38,
+
+            width: 7,
+
+            height: 16,
+
+            vy: -12
+
+        });
+
+
+        createParticles(
+            car.x,
+            car.y - 35,
+            "#fff06a",
+            3
+        );
+
+    }
+
+
+    /* РЕМОНТ */
+
+    if (
+        keys.r &&
+        repairCooldown <= 0
+    ) {
+
+        repairCooldown = 90;
+
+        carHP =
+            clamp(
+                carHP + 8,
+                0,
+                100
+            );
+
+        showMessage(
+            "🔧 Ремонт +8%"
+        );
+
+        createParticles(
+            car.x,
+            car.y,
+            "#65ff9c",
+            15
+        );
+
+    }
+
+
+    /* ТУРБО */
+
+    if (
+        keys.q &&
+        !previousQ
+    ) {
+
+        turbo = Math.max(
+            turbo,
+            100
+        );
+
+        showMessage(
+            "⚡ ТУРБО!"
+        );
+
+    }
+
+
+    previousQ = !!keys.q;
+
+
+    if (shootCooldown > 0) {
+
+        shootCooldown--;
+
+    }
+
+
+    if (repairCooldown > 0) {
+
+        repairCooldown--;
+
+    }
+
+}
+
+
+/* =========================================================
+   ПОШКОДЖЕННЯ
+========================================================= */
+
+function damageCar(amount) {
+
+    carHP -= amount;
+
+    shake = 10;
+
+    createParticles(
+        car.x,
+        car.y,
+        "#ff5268",
+        16
+    );
+
+
+    if (carHP <= 0) {
+
+        carHP = 0;
+
+        loseGame();
+
+    }
+
+}
+
+
+/* =========================================================
+   ОНОВЛЕННЯ ОБ'ЄКТІВ
+========================================================= */
+
+function updateObjects() {
+
+    for (const object of objects) {
+
+        object.y +=
+            object.vy -
+            (speed - 4) * 0.3;
+
+
+        /* ВОРОГ */
+
+        if (
+            object.type === "enemy"
+        ) {
+
+            object.shootTimer--;
+
+
+            if (
+                object.shootTimer <= 0
+            ) {
+
+                object.shootTimer =
+                    90 +
+                    Math.random() * 80;
+
+
+                bossBullets.push({
+
+                    x: object.x,
+
+                    y: object.y + 20,
+
+                    vx:
+                        car.x > object.x
+                        ? 0.8
+                        : -0.8,
+
+                    vy: 5,
+
+                    radius: 7
+
+                });
+
+            }
+
+        }
+
+
+        /* КУЛЯ */
+
+        if (
+            object.type === "bullet"
+        ) {
+
+            for (
+                const enemy
+                of objects
+            ) {
+
+                if (
+                    enemy.type === "enemy" &&
+                    collision(
+                        object,
+                        enemy
+                    )
+                ) {
+
+                    enemy.hp -= 35;
+
+                    object.dead = true;
+
+                    score += 15;
+
+                    createParticles(
+                        object.x,
+                        object.y,
+                        "#ffffff",
+                        7
+                    );
+
+                }
+
+            }
+
+
+            if (
+                boss &&
+                collision(
+                    object,
+                    boss
+                )
+            ) {
+
+                boss.hp -= 22;
+
+                object.dead = true;
+
+                score += 25;
+
+                shake = 4;
+
+                createParticles(
+                    object.x,
+                    object.y,
+                    "#ffdd55",
+                    12
+                );
+
+            }
+
+        }
+
+
+        /* КОНТАКТ З МАШИНОЮ */
+
+        if (
+            (
+                object.type === "rock" ||
+                object.type === "enemy"
+            ) &&
+            collision(
+                car,
+                object
+            )
+        ) {
+
+            damageCar(
+                object.type === "rock"
+                    ? 12
+                    : 8
+            );
+
+            object.dead = true;
+
+        }
+
+
+        /* МОНЕТА */
+
+        if (
+            object.type === "coin" &&
+            collision(
+                car,
+                object
+            )
+        ) {
+
+            coins++;
+
+            score += 20;
+
+            object.dead = true;
+
+            createParticles(
+                object.x,
+                object.y,
+                "#ffd43b",
+                9
+            );
+
+        }
+
+
+        /* РЕМКОМПЛЕКТ */
+
+        if (
+            object.type === "repair" &&
+            collision(
+                car,
+                object
+            )
+        ) {
+
+            carHP =
+                clamp(
+                    carHP + 20,
+                    0,
+                    100
+                );
+
+            score += 30;
+
+            object.dead = true;
+
+            showMessage(
+                "🧰 Ремкомплект +20%"
+            );
+
+            createParticles(
+                object.x,
+                object.y,
+                "#5cff9a",
+                12
+            );
+
+        }
+
+
+        /* ТУРБО */
+
+        if (
+            object.type === "turbo" &&
+            collision(
+                car,
+                object
+            )
+        ) {
+
+            turbo = 260;
+
+            score += 40;
+
+            object.dead = true;
+
+            showMessage(
+                "⚡ ТУРБО ЗАБРАНО!"
+            );
+
+            createParticles(
+                object.x,
+                object.y,
+                "#66d8ff",
+                15
+            );
+
+        }
+
+    }
+
+
+    objects =
+        objects.filter(
+            object =>
+                !object.dead &&
+                object.y < HEIGHT + 100
+        );
+
+
+    /* СНАРЯДИ ВОРОГІВ */
+
+    for (
+        const bullet
+        of bossBullets
+    ) {
+
+        bullet.x += bullet.vx;
+
+        bullet.y += bullet.vy;
+
+
+        const dx =
+            bullet.x - car.x;
+
+        const dy =
+            bullet.y - car.y;
+
+
+        if (
+            Math.hypot(dx, dy) < 35
+        ) {
+
+            damageCar(10);
+
+            bullet.dead = true;
+
+        }
+
+    }
+
+
+    bossBullets =
+        bossBullets.filter(
+            bullet =>
+                !bullet.dead &&
+                bullet.y < HEIGHT + 50
+        );
+
+}
+
+
+/* =========================================================
+   БОС
+========================================================= */
+
+function updateBoss() {
+
+    if (!boss) {
+        return;
+    }
+
+
+    boss.x +=
+        Math.sin(
+            Date.now() / 650
+        ) * 1.5;
+
+
+    boss.y =
+        135 +
+        Math.sin(
+            Date.now() / 400
+        ) * 12;
+
+
+    boss.phase++;
+
+
+    if (
+        boss.phase % 75 === 0
+    ) {
+
+        for (
+            let i = -1;
+            i <= 1;
+            i++
+        ) {
+
+            bossBullets.push({
+
+                x: boss.x,
+
+                y: boss.y + 35,
+
+                vx: i * 1.8,
+
+                vy: 5,
+
+                radius: 9
+
+            });
+
+        }
+
+    }
+
+
+    if (boss.hp <= 0) {
+
+        score += 600;
+
+        coins += 20;
+
+        createParticles(
+            boss.x,
+            boss.y,
+            "#ffdd55",
+            60
+        );
+
+        showMessage(
+            "👑 БОС ПЕРЕМОЖЕНИЙ!"
+        );
+
+        boss = null;
+
+    }
+
+}
+
+
+/* =========================================================
+   ПРОГРЕС
+========================================================= */
+
+function updateProgress() {
+
+    distance +=
+        speed * 0.045;
+
+
+    /* НОВА ЗОНА */
+
+    if (
+        distance >= 1000
+    ) {
+
+        distance = 0;
+
+
+        if (
+            zoneIndex <
+            zones.length - 1
+        ) {
+
+            zoneIndex++;
+
+            resetZone();
+
+            showMessage(
+                "🌍 Нова зона: " +
+                zones[zoneIndex].name
+            );
+
+        }
+
+        else {
+
+            winGame();
+
+        }
+
+    }
+
+
+    /* БОС */
+
+    if (
+        !boss &&
+        distance > 820
+    ) {
+
+        boss = {
+
+            x: 600,
+
+            y: 130,
+
+            width: 150,
+
+            height: 95,
+
+            hp:
+                zones[zoneIndex].bossHP,
+
+            maxHP:
+                zones[zoneIndex].bossHP,
+
+            phase: 0
+
+        };
+
+
+        showMessage(
+            "⚠️ " +
+            zones[zoneIndex].boss +
+            " НАБЛИЖАЄТЬСЯ!"
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   ЧАСТИНКИ
+========================================================= */
+
+function updateParticles() {
+
+    for (
+        const particle
+        of particles
+    ) {
+
+        particle.x +=
+            particle.vx;
+
+        particle.y +=
+            particle.vy;
+
+        particle.vy += 0.08;
+
+        particle.life--;
+
+    }
+
+
+    particles =
+        particles.filter(
+            particle =>
+                particle.life > 0
+        );
+
+}
+
+
+/* =========================================================
+   ПОВНЕ ОНОВЛЕННЯ
+========================================================= */
+
+function updateGame() {
+
+    updateDriver();
+
+    updateMechanic();
+
+    updateObjects();
+
+    updateBoss();
+
+    updateProgress();
+
+    updateParticles();
+
+
+    enemyTimer--;
+
+    coinTimer--;
+
+    obstacleTimer--;
+
+
+    if (
+        enemyTimer <= 0
+    ) {
+
+        spawnObject("enemy");
+
+        enemyTimer =
+            Math.max(
+                32,
+                95 - speed * 6
+            );
+
+    }
+
+
+    if (
+        coinTimer <= 0
+    ) {
+
+        spawnObject("coin");
+
+        coinTimer = 35;
+
+    }
+
+
+    if (
+        obstacleTimer <= 0
+    ) {
+
+        spawnObject(
+            Math.random() < 0.72
+                ? "rock"
+                : "coin"
+        );
+
+        obstacleTimer = 65;
+
+    }
+
+
+    if (
+        Math.random() < 0.008
+    ) {
+
+        spawnObject("repair");
+
+    }
+
+
+    if (
+        Math.random() < 0.006
+    ) {
+
+        spawnObject("turbo");
+
+    }
+
+
+    if (
+        messageTimer > 0
+    ) {
+
+        messageTimer--;
+
+        if (
+            messageTimer === 0
+        ) {
+
+            document.getElementById(
+                "message"
+            ).style.opacity = "0";
+
+        }
+
+    }
+
+}
+
+
+/* =========================================================
+   МАЛЮВАННЯ ФОНУ
+========================================================= */
+
+function drawBackground() {
+
+    const zone =
+        zones[zoneIndex];
+
+
+    ctx.fillStyle =
+        zone.sky;
+
+    ctx.fillRect(
+        0,
+        0,
+        WIDTH,
+        HEIGHT
+    );
+
+
+    /* БОКИ */
+
+    ctx.fillStyle =
+        zone.side;
+
+    ctx.fillRect(
+        0,
+        0,
+        360,
+        HEIGHT
+    );
+
+    ctx.fillRect(
+        840,
+        0,
+        360,
+        HEIGHT
+    );
+
+
+    /* ДОРОГА */
+
+    ctx.fillStyle =
+        zone.road;
+
+    ctx.fillRect(
+        360,
+        0,
+        480,
+        HEIGHT
+    );
+
+
+    /* КРАЇ */
+
+    ctx.fillStyle =
+        "#a5adba";
+
+    ctx.fillRect(
+        360,
+        0,
+        8,
+        HEIGHT
+    );
+
+    ctx.fillRect(
+        832,
+        0,
+        8,
+        HEIGHT
+    );
+
+
+    /* РОЗМІТКА */
+
+    ctx.fillStyle =
+        "rgba(255,255,255,.7)";
+
+
+    const offset =
+        (Date.now() / 8) % 80;
+
+
+    for (
+        let y = -80;
+        y < HEIGHT + 80;
+        y += 80
+    ) {
+
+        ctx.fillRect(
+            498,
+            y + offset,
+            7,
+            38
+        );
+
+        ctx.fillRect(
+            694,
+            y + offset,
+            7,
+            38
+        );
+
+    }
+
+
+    /* ДЕКОРАЦІЇ */
+
+    drawDecorations();
+
+}
+
+
+/* =========================================================
+   ДЕКОРАЦІЇ ЗОН
+========================================================= */
+
+function drawDecorations() {
+
+    const zone =
+        zones[zoneIndex];
+
+
+    if (
+        zoneIndex === 0
+    ) {
+
+        /* МІСТО */
+
+        ctx.fillStyle =
+            "#263a57";
+
+
+        for (
+            let i = 0;
+            i < 8;
+            i++
+        ) {
+
+            const x =
+                20 + i * 150;
+
+            ctx.fillRect(
+                x,
+                80,
+                90,
+                250
+            );
+
+            ctx.fillStyle =
+                "#ffd75a";
+
+            for (
+                let w = 0;
+                w < 3;
+                w++
+            ) {
+
+                ctx.fillRect(
+                    x + 15 + w * 23,
+                    110,
+                    10,
+                    15
+                );
+
+                ctx.fillRect(
+                    x + 15 + w * 23,
+                    145,
+                    10,
+                    15
+                );
+
+            }
+
+            ctx.fillStyle =
+                "#263a57";
+
+        }
+
+    }
+
+
+    if (
+        zoneIndex === 1
+    ) {
+
+        /* ПУСТЕЛЯ */
+
+        ctx.fillStyle =
+            "#bd8b4d";
+
+        for (
+            let i = 0;
+            i < 12;
+            i++
+        ) {
+
+            const x =
+                20 + i * 105;
+
+            const y =
+                420 + Math.sin(i) * 70;
+
+            ctx.beginPath();
+
+            ctx.arc(
+                x,
+                y,
+                20,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+
+            ctx.fillRect(
+                x - 5,
+                y - 45,
+                10,
+                45
+            );
+
+        }
+
+    }
+
+
+    if (
+        zoneIndex === 2
+    ) {
+
+        /* ЛІС */
+
+        ctx.fillStyle =
+            "#17472f";
+
+        for (
+            let i = 0;
+            i < 18;
+            i++
+        ) {
+
+            const x =
+                15 + i * 70;
+
+            const y =
+                150 + (i * 71) % 450;
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                x,
+                y - 70
+            );
+
+            ctx.lineTo(
+                x - 35,
+                y
+            );
+
+            ctx.lineTo(
+                x + 35,
+                y
+            );
+
+            ctx.closePath();
+
+            ctx.fill();
+
+        }
+
+    }
+
+
+    if (
+        zoneIndex === 3
+    ) {
+
+        /* СНІГ */
+
+        ctx.fillStyle =
+            "rgba(255,255,255,.75)";
+
+        for (
+            let i = 0;
+            i < 80;
+            i++
+        ) {
+
+            const x =
+                (i * 97) % 360;
+
+            const y =
+                (i * 53 +
+                Date.now() / 12) %
+                HEIGHT;
+
+            ctx.beginPath();
+
+            ctx.arc(
+                x,
+                y,
+                3,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+
+            ctx.beginPath();
+
+            ctx.arc(
+                840 + x,
+                y,
+                3,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+
+        }
+
+    }
+
+
+    if (
+        zoneIndex === 4
+    ) {
+
+        /* КОСМОС */
+
+        for (
+            let i = 0;
+            i < 70;
+            i++
+        ) {
+
+            const x =
+                (i * 83) % 360;
+
+            const y =
+                (i * 47) % HEIGHT;
+
+            ctx.fillStyle =
+                "#ffffff";
+
+            ctx.fillRect(
+                x,
+                y,
+                2,
+                2
+            );
+
+            ctx.fillRect(
+                840 + x,
+                y,
+                2,
+                2
+            );
+
+        }
+
+    }
+
+}
+
+
+/* =========================================================
+   МАЛЮВАННЯ ОБ'ЄКТІВ
+========================================================= */
+
+function drawObjects() {
+
+    for (
+        const object
+        of objects
+    ) {
+
+        ctx.save();
+
+        ctx.translate(
+            object.x,
+            object.y
+        );
+
+
+        /* МОНЕТА */
+
+        if (
+            object.type === "coin"
+        ) {
+
+            ctx.fillStyle =
+                "#ffd43b";
+
+            ctx.beginPath();
+
+            ctx.arc(
+                0,
+                0,
+                10,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+
+            ctx.fillStyle =
+                "#fff1a3";
+
+            ctx.font =
+                "bold 12px Arial";
+
+            ctx.textAlign =
+                "center";
+
+            ctx.fillText(
+                "$",
+                0,
+                4
+            );
+
+        }
+
+
+        /* КАМІНЬ */
+
+        else if (
+            object.type === "rock"
+        ) {
+
+            ctx.fillStyle =
+                "#565d67";
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                -object.width / 2,
+                object.height / 2
+            );
+
+            ctx.lineTo(
+                -object.width / 3,
+                -object.height / 2
+            );
+
+            ctx.lineTo(
+                object.width / 3,
+                -object.height / 2
+            );
+
+            ctx.lineTo(
+                object.width / 2,
+                object.height / 2
+            );
+
+            ctx.closePath();
+
+            ctx.fill();
+
+        }
+
+
+        /* ВОРОГ */
+
+        else if (
+            object.type === "enemy"
+        ) {
+
+            ctx.fillStyle =
+                "#d84458";
+
+            ctx.fillRect(
+                -29,
+                -21,
+                58,
+                42
+            );
+
+            ctx.fillStyle =
+                "#222";
+
+            ctx.fillRect(
+                -18,
+                -8,
+                12,
+                8
+            );
+
+            ctx.fillRect(
+                6,
+                -8,
+                12,
+                8
+            );
+
+
+            /* HP ВОРОГА */
+
+            ctx.fillStyle =
+                "#333";
+
+            ctx.fillRect(
+                -28,
+                -32,
+                56,
+                5
+            );
+
+            ctx.fillStyle =
+                "#54dc79";
+
+            ctx.fillRect(
+                -28,
+                -32,
+                56 *
+                clamp(
+                    object.hp /
+                    object.maxHP,
+                    0,
+                    1
+                ),
+                5
+            );
+
+        }
+
+
+        /* РЕМОНТ */
+
+        else if (
+            object.type === "repair"
+        ) {
+
+            ctx.fillStyle =
+                "#55e58b";
+
+            ctx.fillRect(
+                -15,
+                -15,
+                30,
+                30
+            );
+
+            ctx.fillStyle =
+                "#fff";
+
+            ctx.fillRect(
+                -4,
+                -11,
+                8,
+                22
+            );
+
+            ctx.fillRect(
+                -11,
+                -4,
+                22,
+                8
+            );
+
+        }
+
+
+        /* ТУРБО */
+
+        else if (
+            object.type === "turbo"
+        ) {
+
+            ctx.fillStyle =
+                "#4dd7ff";
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                0,
+                -18
+            );
+
+            ctx.lineTo(
+                13,
+                0
+            );
+
+            ctx.lineTo(
+                2,
+                0
+            );
+
+            ctx.lineTo(
+                8,
+                18
+            );
+
+            ctx.lineTo(
+                -12,
+                -3
+            );
+
+            ctx.lineTo(
+                -1,
+                -3
+            );
+
+            ctx.closePath();
+
+            ctx.fill();
+
+        }
+
+
+        /* КУЛЯ */
+
+        else if (
+            object.type === "bullet"
+        ) {
+
+            ctx.fillStyle =
+                "#fff06a";
+
+            ctx.fillRect(
+                -3,
+                -8,
+                6,
+                16
+            );
+
+        }
+
+
+        ctx.restore();
+
+    }
+
+
+    /* СНАРЯДИ */
+
+    for (
+        const bullet
+        of bossBullets
+    ) {
+
+        ctx.fillStyle =
+            "#ff5268";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            bullet.x,
+            bullet.y,
+            bullet.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    }
+
+}
+
+
+/* =========================================================
+   БОС
+========================================================= */
+
+function drawBoss() {
+
+    if (!boss) {
+        return;
+    }
+
+
+    ctx.save();
+
+    ctx.translate(
+        boss.x,
+        boss.y
+    );
+
+
+    ctx.fillStyle =
+        "#8e315a";
+
+    ctx.fillRect(
+        -75,
+        -45,
+        150,
+        90
+    );
+
+
+    ctx.fillStyle =
+        "#ffdd62";
+
+    ctx.fillRect(
+        -45,
+        -18,
+        25,
+        18
+    );
+
+    ctx.fillRect(
+        20,
+        -18,
+        25,
+        18
+    );
+
+
+    ctx.fillStyle =
+        "#222";
+
+    ctx.fillRect(
+        -55,
+        15,
+        110,
+        18
+    );
+
+
+    ctx.fillStyle =
+        "#e74f67";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        0,
+        0,
+        18,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    ctx.restore();
+
+}
+
+
+/* =========================================================
+   МАЛЮВАННЯ МАШИНИ
+========================================================= */
+
+function drawCar() {
+
+    ctx.save();
+
+
+    ctx.translate(
+        car.x,
+        car.y
+    );
+
+
+    ctx.rotate(
+        car.tilt
+    );
+
+
+    /* КОРПУС */
+
+    ctx.fillStyle =
+        "#2878db";
+
+    ctx.fillRect(
+        -46,
+        -27,
+        92,
+        54
+    );
+
+
+    /* КАБІНА */
+
+    ctx.fillStyle =
+        "#62c5ff";
+
+    ctx.fillRect(
+        -23,
+        -22,
+        43,
+        22
+    );
+
+
+    /* ВІКНА */
+
+    ctx.fillStyle =
+        "#16253d";
+
+    ctx.fillRect(
+        -18,
+        -19,
+        17,
+        15
+    );
+
+    ctx.fillRect(
+        2,
+        -19,
+        14,
+        15
+    );
+
+
+    /* ФАРИ */
+
+    ctx.fillStyle =
+        "#fff2a3";
+
+    ctx.fillRect(
+        40,
+        -17,
+        6,
+        12
+    );
+
+    ctx.fillRect(
+        40,
+        5,
+        6,
+        12
+    );
+
+
+    /* КОЛЕСА */
+
+    ctx.fillStyle =
+        "#111";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        -29,
+        27,
+        12,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.arc(
+        29,
+        27,
+        12,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+
+    ctx.restore();
+
+
+    /* ТУРБО */
+
+    if (
+        turbo > 0
+    ) {
+
+        ctx.fillStyle =
+            "#66d8ff";
+
+        ctx.font =
+            "bold 18px Arial";
+
+        ctx.textAlign =
+            "center";
+
+        ctx.fillText(
+            "⚡ TURBO " +
+            Math.ceil(turbo / 10),
+            car.x,
+            car.y + 60
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   ЧАСТИНКИ
+========================================================= */
+
+function drawParticles() {
+
+    for (
+        const particle
+        of particles
+    ) {
+
+        ctx.globalAlpha =
+            clamp(
+                particle.life / 35,
+                0,
+                1
+            );
+
+        ctx.fillStyle =
+            particle.color;
+
+        ctx.fillRect(
+            particle.x,
+            particle.y,
+            particle.size,
+            particle.size
+        );
+
+    }
+
+    ctx.globalAlpha = 1;
+
+}
+
+
+/* =========================================================
+   HUD
+========================================================= */
+
+function updateHUD() {
+
+    document.getElementById(
+        "zoneText"
+    ).textContent =
+        zones[zoneIndex].name;
+
+
+    document.getElementById(
+        "distanceText"
+    ).textContent =
+        Math.floor(distance);
+
+
+    document.getElementById(
+        "coinsText"
+    ).textContent =
+        coins;
+
+
+    document.getElementById(
+        "scoreText"
+    ).textContent =
+        score;
+
+
+    document.getElementById(
+        "hpText"
+    ).textContent =
+        Math.ceil(carHP);
+
+
+    document.getElementById(
+        "carHpBar"
+    ).style.width =
+        carHP + "%";
+
+
+    const bossBox =
+        document.getElementById(
+            "bossBox"
+        );
+
+
+    if (boss) {
+
+        bossBox.style.display =
+            "block";
+
+
+        document.getElementById(
+            "bossName"
+        ).textContent =
+            zones[zoneIndex].boss;
+
+
+        document.getElementById(
+            "bossBar"
+        ).style.width =
+            clamp(
+                boss.hp /
+                boss.maxHP *
+                100,
+                0,
+                100
+            ) + "%";
+
+    }
+
+    else {
+
+        bossBox.style.display =
+            "none";
+
+    }
+
+}
+
+
+/* =========================================================
+   МАЛЮВАННЯ
+========================================================= */
+
+function drawGame() {
+
+    drawBackground();
+
+    drawObjects();
+
+    drawBoss();
+
+    drawCar();
+
+    drawParticles();
+
+}
+
+
+/* =========================================================
+   ГОЛОВНИЙ ЦИКЛ
+========================================================= */
+
+function gameLoop() {
+
+    if (!gameRunning) {
+        return;
+    }
+
+
+    updateGame();
+
+    updateHUD();
+
+
+    ctx.save();
+
+
+    if (
+        shake > 0
+    ) {
+
+        ctx.translate(
+            random(-shake, shake),
+            random(-shake, shake)
+        );
+
+        shake *= 0.88;
+
+    }
+
+
+    drawGame();
+
+
+    ctx.restore();
+
+
+    requestAnimationFrame(
+        gameLoop
+    );
+
+}
+
+
+/* =========================================================
+   ПОРАЗКА
+========================================================= */
+
+function loseGame() {
+
+    gameRunning = false;
+
+    document.getElementById(
+        "loseScreen"
+    ).style.display =
+        "flex";
+
+}
+
+
+/* =========================================================
+   ПЕРЕМОГА
+========================================================= */
+
+function winGame() {
+
+    gameRunning = false;
+
+
+    document.getElementById(
+        "finalCoins"
+    ).textContent =
+        coins;
+
+
+    document.getElementById(
+        "finalScore"
+    ).textContent =
+        score;
+
+
+    document.getElementById(
+        "winScreen"
+    ).style.display =
+        "flex";
+
+}
+
+
+/* =========================================================
+   КНОПКА СТАРТ
+========================================================= */
+
+document
+    .getElementById("startButton")
+    .addEventListener(
+        "click",
+        startGame
+    );
+
+</script>
+
+</body>
+</html>

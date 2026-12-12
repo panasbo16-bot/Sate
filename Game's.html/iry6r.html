@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head><meta charset="UTF-8"><title>Neon Twin Sync</title></head>
+<body style="margin:0; overflow:hidden; background:#05060c; color:#fff; font-family:sans-serif; user-select:none;">
+<canvas id="c"></canvas>
+<script>
+  const c = document.getElementById('c'), ctx = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+
+  const line1 = c.height * 0.38, line2 = c.height * 0.78;
+  let b1 = { y: line1, vy: 0 }, b2 = { y: line2, vy: 0 };
+  let obstacles = [], score = 0, speed = 7, frame = 0;
+
+  function jump() {
+    if (b1.y >= line1) b1.vy = -13.5;
+    if (b2.y >= line2) b2.vy = -13.5;
+  }
+  onmousedown = jump;
+  onkeydown = e => { if (e.code === 'Space' || e.code === 'KeyW' || e.key === 'ArrowUp') jump(); };
+
+  function loop() {
+    ctx.fillStyle = 'rgba(5, 6, 12, 0.4)'; ctx.fillRect(0, 0, c.width, c.height);
+    frame++; score++;
+    if (frame % 300 === 0) speed += 0.4;
+
+    // Фізика обох сфер
+    [b1, b2].forEach((b, idx) => {
+      let floor = idx === 0 ? line1 : line2;
+      b.vy += 0.68; b.y += b.vy;
+      if (b.y > floor) { b.y = floor; b.vy = 0; }
+    });
+
+    // Генерація перешкод на верхній, нижній або обох лініях
+    if (frame % Math.max(48, Math.floor(85 - speed * 2)) === 0) {
+      let mode = Math.floor(Math.random() * 3); // 0 - верх, 1 - низ, 2 - обидві
+      if (mode === 0 || mode === 2) obstacles.push({ x: c.width + 30, y: line1 - 36, w: 26, h: 36 });
+      if (mode === 1 || mode === 2) obstacles.push({ x: c.width + 30, y: line2 - 36, w: 26, h: 36 });
+    }
+
+    // Доріжки
+    ctx.shadowBlur = 14; ctx.shadowColor = '#00bbf9'; ctx.fillStyle = '#00bbf9';
+    ctx.fillRect(0, line1, c.width, 4);
+    ctx.fillRect(0, line2, c.width, 4);
+
+    // Перешкоди
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      let o = obstacles[i];
+      o.x -= speed;
+      ctx.shadowColor = '#ff2a6d'; ctx.fillStyle = '#ff2a6d';
+      ctx.fillRect(o.x, o.y, o.w, o.h);
+
+      let hit1 = 160 + 14 > o.x && 160 - 14 < o.x + o.w && b1.y > o.y && b1.y - 28 < o.y + o.h;
+      let hit2 = 160 + 14 > o.x && 160 - 14 < o.x + o.w && b2.y > o.y && b2.y - 28 < o.y + o.h;
+
+      if (hit1 || hit2) {
+        alert('Зіткнення на одній із доріжок! Рахунок: ' + Math.floor(score / 10));
+        location.reload(); return;
+      }
+      if (o.x < -40) obstacles.splice(i, 1);
+    }
+
+    // Дві синхронні сфери
+    ctx.shadowBlur = 20; ctx.shadowColor = '#00f5d4'; ctx.fillStyle = '#00f5d4';
+    ctx.beginPath(); ctx.arc(160, b1.y - 14, 14, 0, Math.PI * 2); ctx.fill();
+
+    ctx.shadowColor = '#ffbe0b'; ctx.fillStyle = '#ffbe0b';
+    ctx.beginPath(); ctx.arc(160, b2.y - 14, 14, 0, Math.PI * 2); ctx.fill();
+
+    ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(`Дистанція: ${Math.floor(score / 10)} м   |   [ЛКМ / Пробіл] Стрибок обома сферами`, 25, 42);
+    requestAnimationFrame(loop);
+  }
+  loop();
+</script>
+</body>
+</html>

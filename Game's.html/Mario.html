@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Магічна битва — Arena</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05050a;color:#fff;font-family:Arial,sans-serif}
+body{user-select:none}
+#game{position:relative;width:100vw;height:100vh;overflow:hidden;background:
+radial-gradient(circle at 50% 45%,#25134d 0,#0a0a16 38%,#020207 100%)}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#hud{position:absolute;left:20px;right:20px;top:16px;display:flex;justify-content:space-between;gap:20px;pointer-events:none}
+.box{min-width:300px;background:#080811cc;border:1px solid #6e54b9;border-radius:14px;padding:10px 14px;backdrop-filter:blur(8px);box-shadow:0 0 25px #4c2a8855}
+.name{font-weight:900;font-size:18px;margin-bottom:6px}
+.bar{height:13px;border-radius:20px;background:#21101a;overflow:hidden;margin:5px 0}
+.fill{height:100%;transition:width .08s}
+.hp{background:linear-gradient(90deg,#ff174d,#ff7d7d)}
+.energy{background:linear-gradient(90deg,#315cff,#bd50ff)}
+.small{font-size:12px;color:#bdb8cc}
+#controls{position:absolute;left:20px;bottom:18px;padding:10px 14px;background:#080811c9;border:1px solid #413c60;border-radius:12px;color:#c9c3d7;font-size:13px;line-height:1.6}
+#moves{position:absolute;right:20px;bottom:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:650px}
+.move{pointer-events:auto;background:linear-gradient(145deg,#18152a,#0b0a12);border:1px solid #6757a2;color:#fff;border-radius:10px;padding:9px 12px;min-width:105px}
+.move:hover{border-color:#b99cff;box-shadow:0 0 18px #784cff55}
+.move:disabled{opacity:.35}
+#stats{position:absolute;left:50%;top:20px;transform:translateX(-50%);padding:8px 14px;background:#080811cc;border:1px solid #7656d4;border-radius:12px;font-weight:800;color:#ddd;pointer-events:none;z-index:3;box-shadow:0 0 20px #6035ff33}
+#pause{display:none;position:absolute;inset:0;z-index:15;align-items:center;justify-content:center;font-size:48px;font-weight:900;background:#020207aa;backdrop-filter:blur(4px);text-shadow:0 0 25px #9d6cff}
+#message{position:absolute;left:50%;top:12%;transform:translateX(-50%);font-size:25px;font-weight:900;text-align:center;text-shadow:0 0 18px #a979ff;pointer-events:none}
+#start,#result{position:absolute;inset:0;background:#020207e8;display:flex;align-items:center;justify-content:center;z-index:20}
+.card{width:min(760px,92vw);padding:30px;border:1px solid #7656d4;border-radius:22px;background:linear-gradient(145deg,#171226,#08080d);box-shadow:0 0 80px #643aff44;text-align:center}
+h1{font-size:48px;margin:0 0 8px;text-shadow:0 0 20px #7b55ff}
+p{color:#c0bbca}
+.select{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:22px 0}
+.char{padding:12px 18px;border-radius:12px;border:1px solid #554b79;background:#11101a;color:#fff;font-weight:bold}
+.char.active{border-color:#bd8cff;box-shadow:0 0 20px #814cff66}
+.mainbtn{border:0;border-radius:12px;padding:14px 28px;background:linear-gradient(90deg,#6035ff,#a73dff);color:#fff;font-weight:900;font-size:17px}
+#result{display:none}
+#result h2{font-size:45px;margin:0 0 15px}
+.tip{margin-top:12px;color:#928ca5;font-size:12px}
+</style>
+</head>
+<body>
+<div id="game">
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="box">
+    <div class="name" id="pname">Годжо</div>
+    <div class="small">❤️ HP <span id="php">1200/1200</span></div>
+    <div class="bar"><div id="ph" class="fill hp"></div></div>
+    <div class="small">⚡ Проклята енергія</div>
+    <div class="bar"><div id="pe" class="fill energy"></div></div>
+  </div>
+  <div class="box" style="text-align:right">
+    <div class="name" id="ename">Сукуна</div>
+    <div class="small">❤️ HP <span id="ehp">1400/1400</span></div>
+    <div class="bar"><div id="eh" class="fill hp"></div></div>
+    <div class="small">⚡ Енергія ворога</div>
+    <div class="bar"><div id="ee" class="fill energy"></div></div>
+  </div>
+</div>
+
+<div id="message"></div>
+<div id="stats">🔥 Комбо: <b id="combo">0</b> &nbsp; ⭐ Очки: <b id="score">0</b> &nbsp; 💠 Артефакти: <b id="artifacts">0</b> &nbsp; 🌌 Q: <b id="domainState">ЗАРЯДЖАЄТЬСЯ</b></div>
+<div id="pause">⏸ ПАУЗА</div>
+
+<div id="controls">
+<b>Керування</b><br>
+W A S D — рух &nbsp; • &nbsp; Shift — біг<br>
+Space — ривок/ухилення &nbsp; • &nbsp; ЛКМ — удар<br>
+1–4 — техніки &nbsp; • &nbsp; Q — розширення території
+</div>
+
+<div id="moves"></div>
+
+<div id="start">
+  <div class="card">
+    <h1>МЕГА МАГІЧНА БИТВА</h1>
+    <p>3D-стиль арени з рухом, ухиленнями, видимими атаками та розширеннями територій.</p>
+    <div class="select" id="select"></div>
+    <button class="mainbtn" id="play">ПОЧАТИ БІЙ</button>
+    <div class="tip">Порада: ухиляйся перед червоними зонами атаки. P — пауза.</div>
+  </div>
+</div>
+
+<div id="result">
+  <div class="card">
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <button class="mainbtn" id="again">ГРАТИ ЩЕ РАЗ</button>
+  </div>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("c"),ctx=canvas.getContext("2d");
+let W=innerWidth,H=innerHeight,dpr=1;
+function resize(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener("resize",resize);resize();
+
+const CHARS={
+gojo:{name:"Годжо",icon:"🔵",hp:1200,en:1000,color:"#6ea8ff",speed:260,moves:[["1","🔵 Блакитний",90,150,"blue"],["2","🔴 Червоний",130,210,"red"],["3","🟣 Пурпурний",260,430,"purple"],["4","♾️ Безмежність",170,0,"infinity"]],domain:["∞","Безмежна Порожнеча"]},
+yuta:{name:"Юта",icon:"⚔️",hp:1100,en:1100,color:"#d7e7ff",speed:245,moves:[["1","⚔️ Катана",50,120,"slash"],["2","👻 Ріка",130,220,"rika"],["3","📋 Копіювання",190,280,"copy"],["4","💥 Енергія",160,240,"beam"]],domain:["🌑","Справжня взаємна любов"]},
+sukuna:{name:"Сукуна",icon:"😈",hp:1400,en:1200,color:"#ff536f",speed:235,moves:[["1","🩸 Розсічення",70,145,"cleave"],["2","⚔️ Розкол",110,190,"dismantle"],["3","🔥 ФУГА — Вогняна стріла",180,290,"fire"],["4","🩸 Кривава атака",160,230,"blood"]],domain:["⛩️","Зловісне святилище"]},
+megumi:{name:"Мегумі",icon:"🌑",hp:1000,en:1000,color:"#8b8cff",speed:220,moves:[["1","🐺 Божественний пес",60,125,"wolf"],["2","⚡ Нуе",100,160,"nue"],["3","🐘 Макс Елефант",130,185,"elephant"],["4","⚙️ Махорага",320,420,"mahoraga"]],domain:["🖤","Сад Химерних Тіней"]},
+hakari:{name:"Хакарі",icon:"🎰",hp:1250,en:1050,color:"#ffcf5c",speed:250,moves:[["1","👊 Удар",45,115,"punch"],["2","🎰 Шанс",120,175,"jack"],["3","💥 Проклята енергія",130,220,"beam"],["4","♾️ Джекпот",250,320,"jackpot"]],domain:["🎰","Смертельна гра"]},
+toji:{name:"Тодзі",icon:"🗡️",hp:1300,en:800,color:"#d0d0d0",speed:310,moves:[["1","🗡️ Прокол",45,140,"slash"],["2","💨 Ривок",70,170,"dash"],["3","⛓️ Ланцюг",110,210,"chain"],["4","☠️ Асасин",220,390,"assassin"]],domain:["☠️","Мисливець без проклятої енергії"]},
+yuji:{name:"Юджі",icon:"👊",hp:1250,en:900,color:"#ff7f7f",speed:250,moves:[["1","👊 Чорна блискавка",70,130,"punch"],["2","💥 Divergent Fist",90,170,"beam"],["3","🩸 Кривава техніка",130,220,"blood"],["4","⚡ Серія ударів",180,300,"assassin"]],domain:["⚡","Священний кулак"]},
+nobara:{name:"Нобара",icon:"🔨",hp:900,en:950,color:"#d58cff",speed:235,moves:[["1","🔨 Цвях",55,120,"orb"],["2","🪆 Солом'яна лялька",110,190,"chain"],["3","💥 Resonance",170,260,"beam"],["4","🌹 Hairpin",220,330,"red"]],domain:["🌹","Сад солом'яних ляльок"]},
+maki:{name:"Макі",icon:"⚔️",hp:1300,en:700,color:"#70ff9b",speed:300,moves:[["1","⚔️ Проклятий меч",55,125,"slash"],["2","🗡️ Швидкий розріз",80,165,"assassin"],["3","🏹 Метальний удар",100,190,"chain"],["4","🔥 Максимальна сила",230,360,"punch"]],domain:["🔥","Нульова присутність"]},
+panda:{name:"Панда",icon:"🐼",hp:1350,en:850,color:"#eeeeee",speed:215,moves:[["1","🐼 Удар",55,120,"punch"],["2","🥊 Gorilla Mode",100,180,"assassin"],["3","💥 Panda Rush",140,230,"dash"],["4","🦍 Ядро горили",210,330,"beam"]],domain:["🐼","Три ядра"]},
+toge:{name:"Тоге",icon:"🗣️",hp:950,en:1200,color:"#a5f2ff",speed:230,moves:[["1","🗣️ Не рухайся",80,130,"chain"],["2","🗣️ Вибухни",130,210,"red"],["3","🗣️ Падай",120,190,"blue"],["4","🗣️ Не наближайся",180,300,"beam"]],domain:["🗣️","Сфера проклятого слова"]},
+nanami:{name:"Нанамі",icon:"📏",hp:1150,en:900,color:"#d8c48a",speed:225,moves:[["1","📏 7:3",60,130,"slash"],["2","💥 Критичний удар",100,180,"punch"],["3","⚔️ Розсікання",130,220,"cleave"],["4","🔥 Овертайм",220,350,"assassin"]],domain:["📏","Овертайм"]},
+todo:{name:"Тодо",icon:"👏",hp:1300,en:950,color:"#ff9a5c",speed:240,moves:[["1","👊 Boogie удар",60,125,"punch"],["2","👏 Boogie Woogie",90,150,"boogie"],["3","💥 Великий удар",130,220,"beam"],["4","🔥 Black Flash",210,340,"assassin"]],domain:["👏","Сутичка братів"]},
+choso:{name:"Чосо",icon:"🩸",hp:1150,en:1150,color:"#e44a66",speed:225,moves:[["1","🩸 Piercing Blood",80,145,"beam"],["2","🩸 Supernova",130,210,"blood"],["3","🩸 Криваві кулі",100,180,"dismantle"],["4","🩸 Максимальна кров",230,350,"fire"]],domain:["🩸","Кривава камера"]},
+geto:{name:"Ґето",icon:"👹",hp:1200,en:1200,color:"#9d78ff",speed:220,moves:[["1","👹 Прокляття",70,130,"getosummon"],["2","🐍 Проклята істота",100,170,"getoCurses"],["3","💥 Uzumaki",200,320,"beam"],["4","🌑 Масове прокляття",240,390,"blood"]],domain:["🌑","Море проклятих духів"]},
+kenjaku:{name:"Кендзяку",icon:"🧠",hp:1250,en:1250,color:"#c58cff",speed:215,moves:[["1","🌀 Проклята хвиля",70,140,"beam"],["2","🧠 Гравітація",100,180,"blue"],["3","👹 Дух",130,210,"chain"],["4","🌌 Максимум Узумакі",260,430,"purple"]],domain:["🧠","Мозок проклятих"]},
+mahito:{name:"Махіто",icon:"👿",hp:1100,en:1200,color:"#7ef0c8",speed:245,moves:[["1","🖐️ Idle Transfiguration",80,130,"chain"],["2","👿 Трансфігурація",100,180,"slash"],["3","💥 Поліморфна душа",150,240,"beam"],["4","☠️ Ідеальна форма",250,390,"assassin"]],domain:["☠️","Самовтілення досконалості"]},
+jogo:{name:"Джого",icon:"🌋",hp:1150,en:1250,color:"#ff633d",speed:220,moves:[["1","🌋 Вулкан",70,130,"volcano"],["2","🔥 Максимум: Метеор",160,260,"red"],["3","🌋 Вогняний потік",110,190,"beam"],["4","☄️ Великий метеор",230,360,"purple"]],domain:["🌋","Гробниця Залізної Гори"]},
+hanami:{name:"Ханамі",icon:"🌳",hp:1350,en:1150,color:"#72d36f",speed:200,moves:[["1","🌿 Коріння",70,130,"chain"],["2","🌱 Рослинний удар",100,180,"slash"],["3","🌳 Дерево",130,220,"beam"],["4","🌺 Максимальне цвітіння",230,350,"blood"]],domain:["🌳","Сад смертоносної рослинності"]},
+dagon:{name:"Даґон",icon:"🌊",hp:1300,en:1250,color:"#55d9ff",speed:205,moves:[["1","🌊 Водяна куля",70,130,"blue"],["2","🐟 Шикіґамі",100,170,"wolf"],["3","🌊 Морська хвиля",140,230,"beam"],["4","🐙 Максимум істот",240,380,"blood"]],domain:["🌊","Горизонт полоненого Смертю"]},
+kashimo:{name:"Касімо",icon:"⚡",hp:1200,en:1050,color:"#b9e7ff",speed:290,moves:[["1","⚡ Електричний удар",65,130,"beam"],["2","⚡ Розряд",100,190,"red"],["3","⚡ Блискавка",130,230,"chain"],["4","⚡ Невблаганний",250,390,"assassin"]],domain:["⚡","Міфічний звір Амбер"]},
+uraume:{name:"Урауме",icon:"❄️",hp:1050,en:1250,color:"#9eeaff",speed:220,moves:[["1","❄️ Лід",70,130,"blue"],["2","❄️ Льодяні шипи",100,180,"chain"],["3","🌨️ Мороз",140,230,"beam"],["4","❄️ Максимальне замороження",240,380,"red"]],domain:["❄️","Крижаний палац"]},
+higuruma:{name:"Хіґурума",icon:"⚖️",hp:1050,en:1150,color:"#f0c96a",speed:220,moves:[["1","⚖️ Суд",70,130,"chain"],["2","🔨 Молот",80,150,"punch"],["3","⚖️ Вирок",140,230,"beam"],["4","⚖️ Смертний вирок",240,390,"judgement"]],domain:["⚖️","Смертний вирок"]},
+mei:{name:"Мей Мей",icon:"🐦",hp:950,en:1000,color:"#c9b0ff",speed:240,moves:[["1","🐦 Ворона",60,120,"nue"],["2","🪓 Сокира",70,140,"slash"],["3","🐦 Птахи",120,200,"chain"],["4","☠️ Black Bird",220,350,"assassin"]],domain:["🐦","Вороняче поле"]},
+miwa:{name:"Міва",icon:"💙",hp:900,en:900,color:"#8fdcff",speed:235,moves:[["1","⚔️ Простий удар",50,110,"slash"],["2","🛡️ Simple Domain",90,150,"infinity"],["3","💨 Швидкий крок",80,160,"dash"],["4","⚔️ Меч",150,250,"assassin"]],domain:["🛡️","Простий домен"]},
+ino:{name:"Іно",icon:"🎭",hp:1050,en:1000,color:"#c6a7ff",speed:235,moves:[["1","🎭 Нуе-стиль",70,130,"nue"],["2","🐢 Великий дух",90,170,"elephant"],["3","🦌 Дух захисту",110,200,"wolf"],["4","👹 Маска",190,310,"beam"]],domain:["🎭","Чотири звірі"]},
+ryu:{name:"Рю Ішіґорі",icon:"💥",hp:1350,en:1200,color:"#ff9b5c",speed:245,moves:[["1","💥 Granite Blast",80,155,"granite"],["2","👊 Проклятий удар",65,135,"punch"],["3","🌌 Максимальний вибух",180,300,"beam"],["4","💣 Гранітний залп",230,390,"graniteBurst"]],domain:["💥","Відкрита арена Рю"]}
+};
+
+let keys={},selected="gojo",player,enemy,projectiles=[],effects=[],particles=[];
+let running=false,paused=false,last=0,domain=null,domainTimer=0,shake=0,enemyThink=0,attackCooldown=0,dashCooldown=0,combo=0,comboTimer=0,score=0,artifacts=0,pickups=[],telegraphs=[],hazards=[],eventTimer=0,round=1,awakening=false,summons=[],purpleShots=[];
+let hakariCasino={active:false,numbers:[],result:"",jackpot:false,jackpotAttack:false,invTimer:0,attackTimer:0,shotTimer:0,rollTimer:0};
+const P={x:0,y:0,vx:0,vy:0,r:22,energy:0,hp:0,maxhp:0,maxen:0,speed:260,inv:0};
+const E={x:0,y:0,r:27,energy:0,hp:0,maxhp:0,maxen:0,speed:200,inv:0};
+
+function setupMenu(){
+ const s=document.getElementById("select");s.innerHTML="";
+ for(const id in CHARS){
+   const b=document.createElement("button");b.className="char"+(id===selected?" active":"");
+   b.textContent=CHARS[id].icon+" "+CHARS[id].name;
+   b.onclick=()=>{selected=id;setupMenu()};
+   s.appendChild(b);
+ }
+}
+setupMenu();
+
+document.getElementById("play").onclick=()=>startGame();
+document.getElementById("again").onclick=()=>{document.getElementById("result").style.display="none";startGame()};
+
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if([" ","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();
+ if(e.key==="1")useMove(0);if(e.key==="2")useMove(1);if(e.key==="3")useMove(2);if(e.key==="4")useMove(3);
+ if(e.key.toLowerCase()==="q")useDomain();
+ if(e.key.toLowerCase()==="p")togglePause();
+ if(e.key===" "){dash()}
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener("mousedown",e=>{if(running)basicAttack(e.clientX,e.clientY)});
+
+function startGame(){
+ const c=CHARS[selected], ids=Object.keys(CHARS).filter(x=>x!==selected), eid=ids[Math.floor(Math.random()*ids.length)];
+ const ec=CHARS[eid];
+ player=c;enemy=ec;
+ P.x=W*.28;P.y=H*.55;P.hp=P.maxhp=c.hp;P.energy=P.maxen=c.en;P.maxen=c.en;P.speed=c.speed;P.inv=0;
+ E.x=W*.72;E.y=H*.55;E.hp=E.maxhp=ec.hp;E.energy=E.maxen=ec.en;E.speed=ec.speed;E.inv=0;
+ projectiles=[];effects=[];particles=[];summons=[];purpleShots=[];pickups=[];telegraphs=[];hazards=[];domain=null;domainTimer=0;enemyThink=0;attackCooldown=0;dashCooldown=0;shake=0;hakariCasino={active:false,numbers:[],result:"",jackpot:false,jackpotAttack:false,invTimer:0,attackTimer:0,shotTimer:0,rollTimer:0};
+ paused=false;combo=0;comboTimer=0;score=0;artifacts=0;round=1;awakening=false;eventTimer=4;
+ document.getElementById("pause").style.display="none";
+ running=true;
+ document.getElementById("start").style.display="none";
+ document.getElementById("pname").textContent=c.icon+" "+c.name;
+ document.getElementById("ename").textContent=ec.icon+" "+ec.name;
+ buildMoves();updateHUD();msg("БІЙ ПОЧИНАЄТЬСЯ!");
+ last=performance.now();requestAnimationFrame(loop);
+}
+
+function buildMoves(){
+ const box=document.getElementById("moves");box.innerHTML="";
+ player.moves.forEach((m,i)=>{
+  const b=document.createElement("button");b.className="move";b.id="m"+i;b.innerHTML=m[0]+" — "+m[1]+"<br><small>⚡ "+m[2]+"</small>";
+  b.onclick=()=>useMove(i);box.appendChild(b);
+ });
+}
+
+function updateHUD(){
+ document.getElementById("php").textContent=Math.max(0,Math.ceil(P.hp))+"/"+P.maxhp;
+ document.getElementById("ehp").textContent=Math.max(0,Math.ceil(E.hp))+"/"+E.maxhp;
+ document.getElementById("ph").style.width=Math.max(0,P.hp/P.maxhp*100)+"%";
+ document.getElementById("eh").style.width=Math.max(0,E.hp/E.maxhp*100)+"%";
+ document.getElementById("pe").style.width=Math.max(0,P.energy/P.maxen*100)+"%";
+ document.getElementById("ee").style.width=Math.max(0,E.energy/E.maxen*100)+"%";
+ player.moves.forEach((m,i)=>{const b=document.getElementById("m"+i);if(b)b.disabled=P.energy<m[2]||!running});
+ document.getElementById("combo").textContent=combo+"x";document.getElementById("score").textContent=score;document.getElementById("artifacts").textContent=artifacts;
+ const ds=document.getElementById("domainState");if(ds){ds.textContent=P.energy>=P.maxen?"ГОТОВО!":"ЗАРЯДЖАЄТЬСЯ";ds.style.color=P.energy>=P.maxen?"#6dff9a":"#aaa";}
+}
+
+function movePlayer(dt){
+ let x=0,y=0;
+ if(keys.w||keys.arrowup)y-=1;if(keys.s||keys.arrowdown)y+=1;if(keys.a||keys.arrowleft)x-=1;if(keys.d||keys.arrowright)x+=1;
+ const len=Math.hypot(x,y)||1, boost=keys.shift?1.55:1;
+ P.x+=x/len*P.speed*boost*dt;P.y+=y/len*P.speed*boost*dt;
+ P.x=Math.max(45,Math.min(W-45,P.x));P.y=Math.max(120,Math.min(H-60,P.y));
+}
+
+function dash(){
+ if(!running||dashCooldown>0)return;
+ let x=0,y=0;if(keys.w||keys.arrowup)y--;if(keys.s||keys.arrowdown)y++;if(keys.a||keys.arrowleft)x--;if(keys.d||keys.arrowright)x++;
+ if(!x&&!y)y=-1;const l=Math.hypot(x,y)||1;
+ P.x+=x/l*120;P.y+=y/l*120;P.x=Math.max(40,Math.min(W-40,P.x));P.y=Math.max(110,Math.min(H-50,P.y));
+ P.inv=.38;dashCooldown=.8;burst(P.x,P.y,player.color,25);msg("УХИЛЕННЯ!");
+}
+
+function basicAttack(tx,ty){
+ if(!running||attackCooldown>0)return;
+ const dx=tx-P.x,dy=ty-P.y,l=Math.hypot(dx,dy)||1;
+ if(l>1000)return;
+ if(l<180){ damageEnemy(70*(1+Math.min(combo,8)*.08)); combo=Math.min(20,combo+1);comboTimer=2.2;score+=25+combo*5; }
+ else { spawnOrb(P.x,P.y,tx,ty,18,"#ffffff",520,70*(1+Math.min(combo,8)*.05),"ATTACK"); combo=Math.min(20,combo+1);comboTimer=2.2;score+=15; }
+ burst(E.x,E.y,"#fff",12);attackCooldown=.32;
+}
+
+function useMove(i){
+ if(!running)return;
+ const m=player.moves[i];if(!m||P.energy<m[2])return;
+ P.energy-=m[2];
+ score+=20;combo=Math.min(20,combo+1);comboTimer=2.2;
+ const type=m[4];
+ if(type==="dash"){dash();damageEnemy(170)}
+ if(type==="boogie"){const px=P.x,py=P.y;P.x=E.x;P.y=E.y;E.x=px;E.y=py;P.inv=.35;E.inv=.25;burst(P.x,P.y,"#c78cff",45);burst(E.x,E.y,"#c78cff",45);msg("👏 BOOGIE WOOGIE — МІСЦЯ ЗМІНЕНО!");shake=12;updateHUD();return}
+ if(type==="getosummon"){summon("Cursed Spirit", "👹", 180, 85, 7, "#9d78ff");summon("Snake Curse", "🐍", 220, 100, 7, "#b987ff");summon("Flying Curse", "🪽", 150, 70, 6, "#d7b7ff");}
+ if(type==="infinity"){P.inv=2.5;effects.push({type:"infinity",x:P.x,y:P.y,t:2.5,max:2.5});msg("♾️ БЕЗМЕЖНІСТЬ");return}
+ if(type==="blue")spawnOrb(P.x,P.y,E.x,E.y,150,"#57a6ff",18,90,"BLUE");
+ if(type==="red")spawnOrb(P.x,P.y,E.x,E.y,110,"#ff315c",20,110,"RED");
+ if(type==="purple")spawnPurple();
+ if(type==="slash")spawnSlash(E.x,E.y,"#cfd8ff",150);
+ if(type==="rika")summonRika();
+ if(type==="copy")spawnOrb(P.x,P.y,E.x,E.y,90,"#8effe5",22,180,"COPY");
+ if(type==="beam")spawnBeam(P.x,P.y,E.x,E.y,"#69b8ff",120,230);
+ if(type==="cleave")spawnSlash(E.x,E.y,"#ff5c75",180);
+ if(type==="dismantle")spawnOrb(P.x,P.y,E.x,E.y,80,"#ff4c70",24,190,"DISMANTLE");
+ if(type==="fire")spawnFuga();
+ if(type==="blood")spawnOrb(P.x,P.y,E.x,E.y,100,"#ff164e",22,220,"BLOOD");
+ if(type==="wolf")summon("Divine Dog", "🐺", 150, 190, 2.8, "#aab6ff");
+ if(type==="nue")summon("Nue", "🦅", 180, 230, 3.2, "#6c7dff");
+ if(type==="elephant")summon("Max Elephant", "🐘", 210, 260, 3.5, "#62a9ff");
+ if(type==="shadow")summon("Shadow", "🌑", 130, 170, 3.0, "#6f45ff");
+ if(type==="mahoraga"){summonMahoraga();}
+ if(type==="judgement"){effects.push({type:"judgement",x:E.x,y:E.y,t:3.2,max:3.2});msg("⚖️ DEADLY SENTENCING!");setTimeout(()=>{if(running)damageEnemy(260)},900);}
+ if(type==="volcano"){hazards.push({x:E.x,y:E.y,r:95,t:4.5,max:4.5,color:"#ff633d",damage:55});msg("🌋 ВУЛКАН ВИВЕРГАЄ ЛАВУ!");burst(E.x,E.y,"#ff633d",70);}
+ if(type==="getoCurses"){summon("Rainbow Dragon", "🐉", 300, 120, 9, "#9d78ff");summon("Smallpox Curse", "🦠", 230, 95, 8, "#c69cff");summon("Serpent Curse", "🐍", 250, 110, 8, "#8d6cff");}
+ if(type==="punch")spawnSlash(E.x,E.y,"#ffd45c",140);
+ if(type==="jack")spawnOrb(P.x,P.y,E.x,E.y,105,"#ffcf54",22,200,"JACKPOT?");
+ if(type==="jackpot"){
+   if(selected!=="hakari" || !hakariCasino.jackpotAttack){msg("🎰 СПОЧАТКУ ВИГРАЙ У КАЗИНО!");return;}
+   const dx=E.x-P.x,dy=E.y-P.y,dist=Math.hypot(dx,dy)||1;
+   P.x=Math.max(45,Math.min(W-45,E.x-dx/dist*72)); P.y=Math.max(115,Math.min(H-45,E.y-dy/dist*72));
+   E.vx=(dx/dist)*-850; E.vy=(dy/dist)*-850; E.inv=.15;
+   damageEnemy(hakariCasino.jackpot?420:300); burst(P.x,P.y,"#39ff88",65); burst(E.x,E.y,"#39ff88",85); shake=22;
+   msg(hakariCasino.jackpot?"🎰 JACKPOT — ТЕЛЕПОРТ-УДАР!":"🎰 ДЖЕКПОТ-АТАКА!");
+   hakariCasino.attackTimer=1.2;
+ }
+ if(type==="dash"){dash();damageEnemy(170)}
+ if(type==="chain")spawnOrb(P.x,P.y,E.x,E.y,75,"#bdbdbd",16,210,"CHAIN");
+ if(type==="assassin"){damageEnemy(390);P.inv=.5;burst(E.x,E.y,"#fff",45);msg("☠️ АСАСИН");}
+ shake=8;updateHUD();
+}
+
+function rollHakariCasino(){
+ hakariCasino.active=true; hakariCasino.rollTimer=3.2;
+ hakariCasino.numbers=[1+Math.floor(Math.random()*9),1+Math.floor(Math.random()*9),1+Math.floor(Math.random()*9)];
+ const [a,b,c]=hakariCasino.numbers;
+ if(a===b&&b===c){
+  hakariCasino.result="🎰 ДЖЕКПОТ! 3 ОДНАКОВІ"; hakariCasino.jackpot=true; hakariCasino.jackpotAttack=true;
+  hakariCasino.invTimer=60; hakariCasino.attackTimer=60; hakariCasino.shotTimer=.2; P.inv=60; P.hp=P.maxhp; P.energy=P.maxen;
+  burst(P.x,P.y,"#39ff88",110); msg("🎰🎰🎰 ДЖЕКПОТ! 60 СЕКУНД НЕВРАЗЛИВОСТІ!");
+ }else if(a===b||a===c||b===c){
+  hakariCasino.result="🎰 2 ОДНАКОВІ — ДЖЕКПОТ-АТАКА"; hakariCasino.jackpot=false; hakariCasino.jackpotAttack=true; hakariCasino.attackTimer=12;
+  burst(P.x,P.y,"#ffd447",80); msg("🎰 2 ОДНАКОВІ! ДЖЕКПОТ-АТАКА!");
+ }else{
+  hakariCasino.result="❌ 3 РІЗНІ — ДЖЕКПОТУ НЕМАЄ"; hakariCasino.jackpot=false; hakariCasino.jackpotAttack=false; hakariCasino.attackTimer=0; msg("🎰 НЕ ПОЩАСТИЛО!");
+ }
+}
+function updateHakariCasino(dt){
+ if(!hakariCasino.active)return;
+ if(hakariCasino.rollTimer>0)hakariCasino.rollTimer-=dt;
+ if(hakariCasino.jackpot){
+  hakariCasino.invTimer=Math.max(0,hakariCasino.invTimer-dt); hakariCasino.attackTimer=Math.max(0,hakariCasino.attackTimer-dt); P.inv=hakariCasino.invTimer;
+  hakariCasino.shotTimer-=dt;
+  if(hakariCasino.shotTimer<=0 && running){spawnOrb(P.x,P.y,E.x,E.y,14,"#39ff88",620,105,"HAKARI GREEN"); burst(P.x,P.y,"#39ff88",8); hakariCasino.shotTimer=.65;}
+  if(hakariCasino.invTimer<=0){hakariCasino.jackpot=false;hakariCasino.jackpotAttack=false;P.inv=0;hakariCasino.result="🎰 ДЖЕКПОТ ЗАКІНЧИВСЯ";msg("🎰 60 СЕКУНД ЗАКІНЧИЛИСЯ!");}
+ }else if(hakariCasino.jackpotAttack){hakariCasino.attackTimer=Math.max(0,hakariCasino.attackTimer-dt);if(hakariCasino.attackTimer<=0)hakariCasino.jackpotAttack=false;}
+ if(hakariCasino.active && !hakariCasino.jackpot && !hakariCasino.jackpotAttack && hakariCasino.rollTimer<=0 && domain===null)hakariCasino.active=false;
+}
+function drawHakariCasino(){
+ if(!hakariCasino.active || selected!=="hakari")return;
+ const cx=W/2,cy=150; ctx.save(); ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.shadowBlur=28;ctx.shadowColor=hakariCasino.jackpot?"#39ff88":"#ffd447";ctx.fillStyle="#080d0aee";ctx.strokeStyle=hakariCasino.jackpot?"#39ff88":"#ffd447";ctx.lineWidth=4;
+ ctx.beginPath();ctx.roundRect(cx-250,cy-45,500,125,18,18);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+ ctx.fillStyle="#fff";ctx.font="900 18px Arial";ctx.fillText("🎰 СМЕРТЕЛЬНА ГРА — КАЗИНО",cx,cy-22);
+ const nums=hakariCasino.numbers.length?hakariCasino.numbers:["?","?","?"];
+ for(let i=0;i<3;i++){const x=cx-130+i*130;ctx.fillStyle="#f5f5f5";ctx.strokeStyle=hakariCasino.jackpot?"#39ff88":"#ffcf54";ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x-48,cy+2,96,58,12,12);ctx.fill();ctx.stroke();ctx.fillStyle="#101010";ctx.font="900 34px Arial";ctx.fillText(nums[i],x,cy+31);}
+ ctx.fillStyle=hakariCasino.jackpot?"#39ff88":hakariCasino.jackpotAttack?"#ffd447":"#ff6b6b";ctx.font="900 15px Arial";ctx.fillText(hakariCasino.result,cx,cy+102);
+ if(hakariCasino.jackpot){ctx.fillStyle="#39ff88";ctx.font="900 17px Arial";ctx.fillText("♾️ НЕВРАЗЛИВІСТЬ: "+Math.ceil(hakariCasino.invTimer)+" с",cx,cy+128);}
+ ctx.restore();
+}
+
+function useDomain(){
+ if(!running)return;
+ if(P.energy<P.maxen){msg("⚡ СПОЧАТКУ ЗАРЯДИ ЕНЕРГІЮ ПОВНІСТЮ!");return;}
+ P.energy=0;
+ domain={owner:"player",name:player.domain[1],t:6.0,max:6.0,type:selected};
+ if(selected==="sukuna")effects.push({type:"sukunaShrine",x:P.x,y:P.y,t:6.0,max:6.0});
+ if(selected==="higuruma")effects.push({type:"judgementDomain",x:E.x,y:E.y,t:6.0,max:6.0});
+ if(selected==="jogo")for(let n=0;n<5;n++)hazards.push({x:E.x+(Math.random()-.5)*260,y:E.y+(Math.random()-.5)*180,r:65,t:6.0,max:6.0,color:"#ff633d",damage:45});
+ if(selected==="geto"){summon("Special Grade Curse","👹",380,145,6.0,"#a875ff");summon("Dragon Curse","🐉",330,125,6.0,"#b98cff");}
+ if(selected==="hakari")rollHakariCasino();
+ if(selected==="toge"){
+   effects.push({type:"togeWave",x:P.x,y:P.y,r:0,speed:850,t:5.5,max:5.5,hit:false});
+   msg("🌊 ТИША — СМЕРТЕЛЬНА ХВИЛЯ!");
+ }
+ domainTimer=6.0;effects.push({type:"domain",owner:"player",t:6.0,max:6.0});
+ msg("🌌 РОЗШИРЕННЯ ТЕРИТОРІЇ — "+player.domain[1].toUpperCase());
+ shake=18;burst(P.x,P.y,player.color,100);
+}
+
+function summon(name,icon,hp,damage,duration,color){
+ summons.push({name,icon,hp,maxhp:hp,damage,duration,maxduration:duration,color,x:P.x+(Math.random()-.5)*70,y:P.y+(Math.random()-.5)*70,cd:.2,angle:Math.random()*6.28,kind:name.toLowerCase().replace(/\\s/g,"")});
+ msg("🌑 ПРИЗИВ: "+name);
+ burst(P.x,P.y,color,38);
+}
+function summonRika(){
+ summons.push({name:"Ріка",icon:"👻",hp:700,maxhp:700,damage:105,duration:9,maxduration:9,color:"#d9eaff",x:P.x+45,y:P.y-25,cd:.35,angle:0,rika:true});
+ msg("👻 РІКА — ПОВНИЙ ПРИЗИВ!");
+ burst(P.x,P.y,"#d9eaff",65); shake=10;
+}
+function summonMahoraga(){
+ summons.push({name:"Махорага",icon:"⚙️",hp:900,maxhp:900,damage:125,duration:14,maxduration:14,color:"#d8d8d8",x:P.x,y:P.y-90,cd:.35,angle:0,mahoraga:true});
+ msg("⚙️ МАХОРАГА — ПОВНИЙ ПРИЗИВ!");
+ burst(P.x,P.y,"#ffffff",110); shake=18;
+}
+function spawnPurple(){
+ const dx=E.x-P.x,dy=E.y-P.y,l=Math.hypot(dx,dy)||1;
+ purpleShots.push({x:P.x+dx/l*55,y:P.y+dy/l*55,vx:dx/l*430,vy:dy/l*430,r:42,life:4.5,trail:[],charge:.25});
+ effects.push({type:"purpleCharge",x:P.x,y:P.y,t:.55,max:.55});
+ msg("🟣 ПУРПУРНИЙ — СНАРЯД ЛЕТИТЬ!");
+ shake=16;
+}
